@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>League Tables | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .picker { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 18px; }
+      .picker label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+      .picker select, .enq input, .enq textarea {
+        width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream);
+        background: var(--input); border: 1px solid var(--border); border-radius: 14px;
+      }
+      .picker select:focus, .enq input:focus, .enq textarea:focus { border-color: var(--gold); outline: none; }
+      .sponsors { display: flex; gap: 18px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 18px; }
+      .sponsors img { height: 70px; max-width: 220px; object-fit: contain; border-radius: 8px; }
+      .table-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 0 4px; }
+      .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 560px; }
+      th { text-align: left; padding: 14px 12px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--panel); }
+      td { padding: 14px 12px; font-size: 15px; color: var(--cream); border-bottom: 1px solid #2a2b2e; white-space: nowrap; background: var(--panel); }
+      tr:last-child td { border-bottom: 0; }
+      th.num, td.num { text-align: center; }
+      th.pos, td.pos { position: sticky; left: 0; width: 48px; min-width: 48px; z-index: 1; padding-left: 16px; }
+      th.name, td.name { position: sticky; left: 48px; z-index: 1; min-width: 130px; box-shadow: 8px 0 8px -8px rgba(0,0,0,0.6); }
+      td.total { font-weight: bold; color: var(--gold); }
+      tr.top td.pos { color: var(--gold); font-weight: bold; }
+      .key { margin-top: 14px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+      .key span { display: block; }
+      .key strong { color: var(--cream); font-weight: 600; }
+      .sponsor-cta { text-align: center; margin: 22px 0 8px; }
+      .enq { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-top: 14px; }
+      .enq h3 { margin: 0 0 14px; font-size: 18px; }
+      .enq .field { margin-bottom: 12px; }
+      .enq .row { display: flex; gap: 10px; }
+      .enq .row > * { flex: 1; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="index.html">&larr; Back to home</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">League Tables</span>
+        <h1>Academy <span>sessions.</span></h1>
+      </section>
+
+      <div class="picker">
+        <label for="groupSelect">View group</label>
+        <select id="groupSelect"></select>
+      </div>
+      <div id="sponsorLogos" class="sponsors"></div>
+
+      <div class="table-card">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="pos">Pos</th>
+                <th class="name">Player</th>
+                <th class="num">Total</th>
+                <th class="num">Attendance</th>
+                <th class="num">Attitude</th>
+                <th class="num">Played</th>
+                <th class="num">Won</th>
+                <th class="num">Lost</th>
+                <th class="num">Bonus</th>
+              </tr>
+            </thead>
+            <tbody id="standingsBody"><tr><td colspan="9" class="empty">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="key">
+        <span><strong>Attendance</strong> = +1 per session attended</span>
+        <span><strong>Attitude</strong> = +2 per session for positive attitude</span>
+        <span><strong>Bonus</strong> = extra points awarded by the coaches</span>
+      </div>
+
+      <div class="sponsor-cta"><button class="btn-ghost" id="sponsorBtn" type="button">Sponsor this division</button></div>
+      <form class="enq hidden" id="enqForm">
+        <h3>Division sponsor enquiry</h3>
+        <div class="notice ok hidden" id="enqOk">Thank you! Your enquiry has been sent.</div>
+        <div class="field"><input type="text" id="enqName" placeholder="Your name" autocomplete="name"></div>
+        <div class="field"><input type="email" id="enqEmail" placeholder="Your email" autocomplete="email"></div>
+        <div class="field"><input type="tel" id="enqPhone" placeholder="Phone number (optional)" autocomplete="tel"></div>
+        <div class="field"><textarea id="enqMessage" rows="3" placeholder="Message"></textarea></div>
+        <div class="row">
+          <button class="btn-gold" type="submit" id="enqSend">Send enquiry</button>
+          <button class="btn-ghost" type="button" id="enqCancel">Cancel</button>
+        </div>
+      </form>
+      <p style="height:30px;margin:0;"></p>
+    </main>
+    <script>
+      var currentUserId = null;
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      async function loadGroups() {
+        var access = await PDA.requireAccess();
+        if (!access) { return; }
+        currentUserId = access.session.user.id;
+
+        var res = await sbClient.from('academy_leagues').select('*').eq('status', 'active').order('name');
+        var groups = res.data || [];
+        var select = document.getElementById('groupSelect');
+        select.innerHTML = groups.map(function (g) { return '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>'; }).join('');
+        if (!groups.length) { renderStandings(); return; }
+
+        var own = await sbClient.from('academy_league_players').select('academy_league_id').eq('player_id', currentUserId).limit(1);
+        if (own.data && own.data.length) { select.value = own.data[0].academy_league_id; }
+        renderStandings();
+      }
+
+      async function loadSponsors(groupId) {
+        var box = document.getElementById('sponsorLogos');
+        if (!groupId) { box.innerHTML = ''; return; }
+        var r = await sbClient.from('academy_league_sponsors').select('*').eq('academy_league_id', groupId);
+        box.innerHTML = (r.data || []).map(function (s) {
+          var img = '<img src="' + esc(s.logo_url) + '" alt="' + esc(s.sponsor_name || 'Sponsor') + '">';
+          return s.link ? '<a href="' + esc(s.link) + '" target="_blank" rel="noopener">' + img + '</a>' : img;
+        }).join('');
+      }
+
+      async function renderStandings() {
+        var groupId = document.getElementById('groupSelect').value;
+        var body = document.getElementById('standingsBody');
+        loadSponsors(groupId);
+        if (!groupId) { body.innerHTML = '<tr><td colspan="9" class="empty">No academy groups yet.</td></tr>'; return; }
+
+        var link = await sbClient.from('academy_league_players').select('player_id, profiles(full_name, username)').eq('academy_league_id', groupId);
+        var players = link.data || [];
+        var sess = await sbClient.from('academy_sessions').select('*').eq('academy_league_id', groupId);
+        var sessions = sess.data || [];
+
+        var rows = players.map(function (gp) {
+          var profile = gp.profiles || {};
+          var t = { played: 0, won: 0, lost: 0, attendance: 0, attitude: 0, matchWin: 0, breakThrow: 0, nineDart: 0, over100: 0, score171: 0, bonus: 0 };
+          sessions.filter(function (s) { return s.player_id === gp.player_id; }).forEach(function (s) {
+            t.attendance += s.attendance || 0;
+            t.attitude += s.attitude || 0;
+            t.matchWin += s.match_win || 0;
+            t.breakThrow += s.break_throw || 0;
+            t.nineDart += s.nine_dart_challenge || 0;
+            t.over100 += s.over_100_checkout || 0;
+            t.score171 += s.score_171_plus || 0;
+            t.bonus += s.bonus_points || 0;
+            t.played += s.matches_played || 0;
+            t.won += s.matches_won || 0;
+            t.lost += s.matches_lost || 0;
+          });
+          t.total = t.attendance + t.attitude + t.matchWin + t.breakThrow + t.nineDart + t.over100 + t.score171 + t.bonus;
+          t.name = PDA.displayName(profile.full_name, profile.username);
+          return t;
+        }).sort(function (a, b) { return b.total - a.total; });
+
+        if (!rows.length) { body.innerHTML = '<tr><td colspan="9" class="empty">No players in this group yet.</td></tr>'; return; }
+        body.innerHTML = rows.map(function (p, i) {
+          return '<tr' + (i === 0 ? ' class="top"' : '') + '><td class="pos">' + (i + 1) + '</td><td class="name">' + esc(p.name) + '</td>' +
+            '<td class="num total">' + p.total + '</td><td class="num">' + p.attendance + '</td><td class="num">' + p.attitude + '</td>' +
+            '<td class="num">' + p.played + '</td><td class="num">' + p.won + '</td><td class="num">' + p.lost + '</td><td class="num">' + p.bonus + '</td></tr>';
+        }).join('');
+      }
+
+      document.getElementById('groupSelect').addEventListener('change', renderStandings);
+      document.getElementById('signOutBtn').addEventListener('click', function () { PDA.signOut(); });
+      document.getElementById('sponsorBtn').addEventListener('click', function () {
+        document.getElementById('enqForm').classList.remove('hidden');
+        document.getElementById('enqOk').classList.add('hidden');
+      });
+      document.getElementById('enqCancel').addEventListener('click', function () { document.getElementById('enqForm').classList.add('hidden'); });
+      document.getElementById('enqForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var groupId = document.getElementById('groupSelect').value;
+        var name = document.getElementById('enqName').value.trim();
+        var email = document.getElementById('enqEmail').value.trim();
+        var phone = document.getElementById('enqPhone').value.trim();
+        var message = document.getElementById('enqMessage').value.trim();
+        if (!groupId) { alert('Please select a group first.'); return; }
+        if (!name || !email || !message) { alert('Please fill in your name, email and message.'); return; }
+        var btn = document.getElementById('enqSend');
+        btn.disabled = true;
+        var r = await sbClient.from('division_sponsor_enquiries').insert([{ academy_league_id: groupId, enquirer_name: name, enquirer_email: email, enquirer_phone: phone || null, message: message }]);
+        btn.disabled = false;
+        if (r.error) { alert('Error sending enquiry. Please try again.'); return; }
+        document.getElementById('enqOk').classList.remove('hidden');
+        ['enqName', 'enqEmail', 'enqPhone', 'enqMessage'].forEach(function (id) { document.getElementById(id).value = ''; });
+      });
+      loadGroups();
+    </script>
+  </body>
+</html>
