@@ -1,0 +1,29 @@
+/* Shared styles for inner Academy pages (League Tables, Drills, etc.) */
+.page-top { padding: 22px 0 4px; }
+.back { display: inline-block; margin: 14px 0 0; color: var(--muted); text-decoration: none; font-size: 14px; }
+.back:hover { color: var(--gold); }
+.page-hero { padding: 18px 0 22px; }
+.page-hero h1 { margin-bottom: 8px; }
+.section-title { font-size: 17px; font-weight: bold; margin: 8px 0 14px; color: var(--cream); }
+.cards { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 30px; }
+@media (min-width: 720px) { .cards { grid-template-columns: repeat(2, 1fr); gap: 18px; } }
+@media (min-width: 980px) { .cards { grid-template-columns: repeat(3, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 20px 18px; display: flex; flex-direction: column; }
+.card h3 { margin: 12px 0 10px; font-size: 18px; color: var(--cream); }
+.badges { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.badge { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+.badge-live { background: var(--gold); color: #111213; }
+.badge-upcoming { background: transparent; color: var(--gold); border: 1px solid var(--gold); }
+.badge-paid { background: var(--gold-soft); color: var(--gold); }
+.meta { font-size: 14px; line-height: 1.5; color: var(--muted); margin-bottom: 5px; }
+.meta strong { color: var(--cream); font-weight: 600; }
+.card-actions { display: flex; gap: 10px; margin-top: auto; padding-top: 16px; }
+.btn-sm { flex: 1; text-align: center; padding: 12px 0; font: inherit; font-size: 14px; font-weight: bold; border-radius: 12px; cursor: pointer; text-decoration: none; }
+.btn-sm.solid { background: var(--gold); color: #111213; border: 0; }
+.btn-sm.solid:hover { filter: brightness(1.08); }
+.btn-sm.line { background: transparent; color: var(--cream); border: 1px solid var(--border); }
+.btn-sm.line:hover { border-color: var(--gold); color: var(--gold); }
+.btn-sm[disabled] { opacity: 0.55; cursor: default; }
+.btn-sm.line[disabled]:hover { border-color: var(--border); color: var(--cream); }
+.btn-sm:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.empty { color: var(--muted); padding: 30px 0; font-size: 15px; }
