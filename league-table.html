@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>League Tables | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="index.html">&larr; Back to home</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">League Tables</span>
+        <h1>Find your <span>division.</span></h1>
+      </section>
+      <div id="mySection" class="hidden">
+        <h2 class="section-title">My leagues</h2>
+        <div id="myList" class="cards"></div>
+      </div>
+      <h2 class="section-title">All leagues</h2>
+      <div id="allList" class="cards"><p class="empty">Loading leagues...</p></div>
+    </main>
+    <script>
+      var currentUserId = null;
+      var joinedLeagues = [];
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function fmtDate(d) {
+        return d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'TBC';
+      }
+      function meta(label, value) {
+        return '<div class="meta"><strong>' + label + ':</strong> ' + value + '</div>';
+      }
+
+      // live / upcoming / completed, worked out from the dates and the matches
+      function leagueStatus(l, matches) {
+        var mine = matches.filter(function (m) { return parseInt(m.league_id) === parseInt(l.id); });
+        if (mine.length && mine.every(function (m) { return m.status === 'completed'; })) { return 'completed'; }
+        var today = new Date(); today.setHours(0, 0, 0, 0);
+        if (l.start_date && new Date(l.start_date) > today) { return 'upcoming'; }
+        return 'live';
+      }
+
+      async function loadLeagues() {
+        var access = await PDA.requireAccess();
+        if (!access) { return; }
+        currentUserId = access.session.user.id;
+
+        var joined = await sbClient.from('league_players').select('league_id').eq('player_id', currentUserId);
+        joinedLeagues = joined.data ? joined.data.map(function (j) { return j.league_id; }) : [];
+        var prof = await sbClient.from('profiles').select('platform, average, starter_average').eq('id', currentUserId).single();
+        var platform = prof.data ? prof.data.platform : null;
+        var hasAverage = prof.data ? !!(prof.data.average || prof.data.starter_average) : false;
+
+        var result = await sbClient.from('leagues').select('*').or('section.eq.academy,section.eq.both').order('start_date', { ascending: true });
+        var all = document.getElementById('allList');
+        if (!result.data || !result.data.length) { all.innerHTML = '<p class="empty">No leagues yet. Check back soon!</p>'; return; }
+
+        var counts = {};
+        var pc = await sbClient.from('league_players').select('league_id');
+        (pc.data || []).forEach(function (r) { counts[parseInt(r.league_id)] = (counts[parseInt(r.league_id)] || 0) + 1; });
+        var mc = await sbClient.from('league_matches').select('league_id, status, stage');
+        var matches = mc.data || [];
+        var total = {}, played = {};
+        matches.forEach(function (m) {
+          if (m.stage !== 'regular') { return; }
+          var id = parseInt(m.league_id);
+          total[id] = (total[id] || 0) + 1;
+          if (m.status === 'completed') { played[id] = (played[id] || 0) + 1; }
+        });
+
+        var formatLabels = { round_robin: 'Round Robin', home_away: 'Home & Away', home_away_week: 'Home & Away (both legs same week)', swiss: 'Swiss System' };
+        var platformLabels = { dartcounter: 'Dartcounter', scolia: 'Scolia', in_person: 'In Person', both: 'Both' };
+        var cards = [], mine = [];
+
+        result.data.forEach(function (l) {
+          var status = leagueStatus(l, matches);
+          if (status === 'completed') { return; }
+          if (platform && platform !== 'both' && l.platform !== 'in_person' && l.platform !== 'both' && l.platform !== platform) { return; }
+          var id = parseInt(l.id);
+          var count = counts[id] || 0;
+          var isFull = l.max_players && count >= l.max_players;
+          var hasJoined = joinedLeagues.indexOf(l.id) > -1;
+          var perWeek = l.format === 'home_away_week' ? '2 per week (home & away)' : (l.matches_per_week === 0 ? 'Unlimited' : (l.matches_per_week || 1) + ' per week');
+
+          var joinBtn;
+          if (hasJoined) { joinBtn = '<button class="btn-sm line" disabled>Joined</button>'; }
+          else if (isFull) { joinBtn = '<button class="btn-sm line" disabled>Full</button>'; }
+          else if (l.average_split && !hasAverage) { joinBtn = '<button class="btn-sm line" disabled title="You need an average set before joining this league">Average required</button>'; }
+          else { joinBtn = '<button class="btn-sm line" type="button" onclick="joinLeague(' + l.id + ', this)">Join</button>'; }
+
+          var html = '<div class="card">' +
+            '<div class="badges">' +
+              (status === 'live' ? '<span class="badge badge-live">Live</span>' : '<span class="badge badge-upcoming">Upcoming</span>') +
+              (l.is_paid ? '<span class="badge badge-paid">&pound;' + esc(l.entry_fee) + ' entry</span>' : '') +
+            '</div>' +
+            '<h3>' + esc(l.name) + '</h3>' +
+            (l.season ? meta('Season', esc(l.season)) : '') +
+            meta('Format', esc(formatLabels[l.format] || l.format || 'TBC') + (l.playoffs ? ' + Playoffs' : '')) +
+            meta('Platform', esc(platformLabels[l.platform] || l.platform || 'TBC')) +
+            meta('Legs', 'First to ' + esc(l.bye_scoreline || 3)) +
+            meta('Matches', perWeek) +
+            meta('Dates', fmtDate(l.start_date) + ' to ' + fmtDate(l.end_date)) +
+            meta('Players', l.players_per_division ? count + ' / ' + esc(l.players_per_division) + ' (division size)' : count + ' players') +
+            (total[id] ? meta('Games', (played[id] || 0) + ' / ' + total[id]) : '') +
+            '<div class="card-actions"><a class="btn-sm solid" href="league.html?id=' + l.id + '">View</a>' + joinBtn + '</div>' +
+            '</div>';
+          cards.push(html);
+          if (hasJoined) { mine.push(html); }
+        });
+
+        all.innerHTML = cards.length ? cards.join('') : '<p class="empty">No upcoming or live leagues. Check back soon!</p>';
+        if (mine.length) {
+          document.getElementById('mySection').classList.remove('hidden');
+          document.getElementById('myList').innerHTML = mine.join('');
+        }
+      }
+
+      async function joinLeague(leagueId, btn) {
+        btn.disabled = true;
+        btn.textContent = 'Joining...';
+        var r = await sbClient.from('league_players').insert([{ league_id: leagueId, player_id: currentUserId }]);
+        if (r.error) {
+          btn.disabled = false;
+          btn.textContent = 'Join';
+          alert('Error joining league. Please try again.');
+          return;
+        }
+        joinedLeagues.push(leagueId);
+        loadLeagues();
+      }
+
+      document.getElementById('signOutBtn').addEventListener('click', function () { PDA.signOut(); });
+      loadLeagues();
+    </script>
+  </body>
+</html>
