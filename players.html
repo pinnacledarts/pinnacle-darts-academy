@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Players | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .search { width: 100%; padding: 15px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px; }
+      .search:focus, .inp:focus { border-color: var(--gold); outline: none; }
+      .plist { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; max-height: 190px; overflow-y: auto; padding: 2px; }
+      .chip { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; font: inherit; font-size: 14px; color: var(--cream); background: var(--panel); border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+      .chip:hover, .chip.on { border-color: var(--gold); }
+      .chip.on { background: var(--gold-soft); }
+      .chip:focus-visible, .pencil:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+      .av { width: 30px; height: 30px; border-radius: 50%; background: var(--gold-soft); color: var(--gold); font-weight: bold; font-size: 14px; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+      .av img { width: 100%; height: 100%; object-fit: cover; }
+
+      .profile { background: var(--panel); border: 1px solid var(--border); border-radius: 22px; padding: 24px 22px; margin-bottom: 30px; }
+      .p-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
+      .p-av { position: relative; width: 84px; height: 84px; flex-shrink: 0; }
+      .p-av .av { width: 84px; height: 84px; font-size: 32px; border: 1.5px solid var(--gold); }
+      .p-av label { position: absolute; right: -4px; bottom: -4px; width: 30px; height: 30px; border-radius: 50%; background: var(--gold); color: #111213; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; }
+      .p-name { font-size: 26px; font-weight: bold; margin: 0; }
+      .p-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+      .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
+      .stat { background: var(--input); border: 1px solid var(--border); border-radius: 14px; padding: 14px 8px; text-align: center; }
+      .stat .l { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+      .stat .v { font-size: 22px; font-weight: bold; color: var(--gold); }
+      .sec { font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--gold); margin: 20px 0 8px; }
+      .about { color: var(--cream); line-height: 1.6; font-size: 15px; white-space: pre-line; }
+      .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid #2a2b2e; font-size: 15px; }
+      .row:last-child { border-bottom: 0; }
+      .row .k { color: var(--muted); flex-shrink: 0; }
+      .row .val { font-weight: 600; text-align: right; display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex: 1; min-width: 0; word-break: break-word; }
+      .pencil { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; padding: 4px 6px; }
+      .pencil:hover { color: var(--gold); }
+      .inp { width: 100%; padding: 11px 13px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 12px; }
+      textarea.inp { min-height: 90px; resize: vertical; }
+      .edit-actions { display: flex; gap: 8px; margin-top: 8px; }
+      .edit-actions button { padding: 9px 18px; font: inherit; font-size: 14px; border-radius: 999px; cursor: pointer; }
+      .edit-actions .save { background: var(--gold); color: #111213; border: 0; font-weight: bold; }
+      .edit-actions .cancel { background: transparent; color: var(--cream); border: 1px solid var(--border); }
+      .spons { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+      .spons img { height: 56px; max-width: 160px; object-fit: contain; border-radius: 6px; }
+      .enq { margin-top: 16px; background: var(--input); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+      .enq h3 { margin: 0 0 12px; font-size: 17px; }
+      .enq .inp { margin-bottom: 10px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="index.html">&larr; Back to home</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Players</span>
+        <h1>Meet the <span>squad.</span></h1>
+      </section>
+      <input class="search" id="search" type="search" placeholder="Search players..." autocomplete="off" aria-label="Search players">
+      <div class="plist" id="plist"><p class="empty">Loading players...</p></div>
+      <div id="profile"></div>
+    </main>
+    <script>
+      var COLS = 'id, full_name, username, avatar_url, hometown, created_at, academy_highest_average, academy_won, academy_played, highest_checkout, darts_brand, dart_weight, walkout_song, favourite_player, about_me';
+      var me = null, isAdmin = false, players = [], current = null, editing = null, enquiryOpen = false, sponsorHtml = '';
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function nameOf(p) { return PDA.displayName(p.full_name, p.username); }
+      function avatar(p, cls) {
+        return '<span class="av ' + (cls || '') + '">' + (p.avatar_url ? '<img src="' + esc(p.avatar_url) + '" alt="">' : esc(nameOf(p).charAt(0).toUpperCase())) + '</span>';
+      }
+      function canEdit(p) { return !!me && (me === p.id || isAdmin); }
+
+      /* ---------- list ---------- */
+      function renderList() {
+        var q = document.getElementById('search').value.toLowerCase().trim();
+        var shown = players.filter(function (p) { return !q || nameOf(p).toLowerCase().indexOf(q) > -1; });
+        document.getElementById('plist').innerHTML = shown.length ? shown.map(function (p) {
+          return '<button type="button" class="chip' + (current && current.id === p.id ? ' on' : '') + '" data-id="' + esc(p.id) + '">' + avatar(p) + esc(nameOf(p)) + '</button>';
+        }).join('') : '<p class="empty">No players found.</p>';
+      }
+
+      /* ---------- profile ---------- */
+      var DETAILS = [
+        { f: 'highest_checkout', k: 'Highest checkout' },
+        { f: 'darts_brand', k: 'Darts brand' },
+        { f: 'dart_weight', k: 'Dart weight' },
+        { f: 'walkout_song', k: 'Walkout song' },
+        { f: 'favourite_player', k: 'Favourite player' }
+      ];
+      function valueOrDash(v) { return v ? esc(v) : '-'; }
+
+      function fieldRow(p, d) {
+        var can = canEdit(p);
+        if (editing === d.f) {
+          return '<div class="row"><span class="k">' + d.k + '</span><div class="val"><input class="inp" id="editInput" value="' + esc(p[d.f] || '') + '"></div></div>' +
+            '<div class="edit-actions"><button class="save" type="button" data-act="save">Save</button><button class="cancel" type="button" data-act="cancel">Cancel</button></div>';
+        }
+        return '<div class="row"><span class="k">' + d.k + '</span><span class="val">' + valueOrDash(p[d.f]) +
+          (can ? '<button class="pencil" type="button" data-act="edit" data-f="' + d.f + '" aria-label="Edit ' + d.k + '">&#9998;</button>' : '') + '</span></div>';
+      }
+
+      function renderProfile() {
+        var box = document.getElementById('profile'), p = current;
+        if (!p) { box.innerHTML = ''; return; }
+        var can = canEdit(p);
+        var since = p.created_at ? new Date(p.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '-';
+
+        var avgBox;
+        if (editing === 'academy_highest_average') {
+          avgBox = '<div class="stat"><div class="l">Highest average</div><input class="inp" id="editInput" style="text-align:center;padding:8px;" value="' + esc(p.academy_highest_average || '') + '"><div class="edit-actions" style="justify-content:center;"><button class="save" type="button" data-act="save">Save</button><button class="cancel" type="button" data-act="cancel">Cancel</button></div></div>';
+        } else {
+          avgBox = '<div class="stat"><div class="l">Highest average</div><div class="v">' + (p.academy_highest_average ? esc(p.academy_highest_average) : '-') +
+            (can ? ' <button class="pencil" type="button" data-act="edit" data-f="academy_highest_average" aria-label="Edit highest average">&#9998;</button>' : '') + '</div></div>';
+        }
+
+        var about;
+        if (editing === 'about_me') {
+          about = '<textarea class="inp" id="editInput">' + esc(p.about_me || '') + '</textarea><div class="edit-actions"><button class="save" type="button" data-act="save">Save</button><button class="cancel" type="button" data-act="cancel">Cancel</button></div>';
+        } else {
+          about = '<div class="row" style="border:0;padding:0;align-items:flex-start;"><div class="about" style="flex:1;">' + valueOrDash(p.about_me) + '</div>' +
+            (can ? '<button class="pencil" type="button" data-act="edit" data-f="about_me" aria-label="Edit about me">&#9998;</button>' : '') + '</div>';
+        }
+
+        var hometownRow = can ? fieldRow(p, { f: 'hometown', k: 'Hometown' }) : '';
+
+        box.innerHTML = '<div class="profile">' +
+          '<div class="p-top"><div class="p-av">' + avatar(p) +
+            (can ? '<label title="Change photo">&#9998;<input type="file" id="avatarInput" accept="image/*" style="display:none;"></label>' : '') + '</div>' +
+            '<div><h2 class="p-name">' + esc(nameOf(p)) + '</h2><div class="p-sub">Member since ' + esc(since) + '</div></div></div>' +
+          '<div class="stats">' + avgBox +
+            '<div class="stat"><div class="l">Wins</div><div class="v">' + (p.academy_won || '-') + '</div></div>' +
+            '<div class="stat"><div class="l">Matches</div><div class="v">' + (p.academy_played || '-') + '</div></div></div>' +
+          '<div class="sec">About me</div>' + about +
+          '<div class="sec">Player details</div>' + DETAILS.map(function (d) { return fieldRow(p, d); }).join('') + hometownRow +
+          '<div class="spons">' + sponsorHtml +
+            '<button class="btn-ghost" type="button" data-act="enquire">Enquire about sponsoring ' + (me === p.id ? 'me' : esc(nameOf(p))) + '</button></div>' +
+          (enquiryOpen ? enquiryForm() : '') +
+          '</div>';
+        var inp = document.getElementById('editInput');
+        if (inp) { inp.focus(); }
+      }
+
+      function enquiryForm() {
+        return '<div class="enq"><h3>Sponsor enquiry</h3><div class="notice ok hidden" id="enqOk">Thank you! Your enquiry has been sent.</div>' +
+          '<input class="inp" id="eName" placeholder="Your name" autocomplete="name"><input class="inp" id="eEmail" type="email" placeholder="Your email" autocomplete="email">' +
+          '<input class="inp" id="ePhone" type="tel" placeholder="Phone number (optional)" autocomplete="tel"><textarea class="inp" id="eMsg" rows="3" placeholder="Message"></textarea>' +
+          '<div class="edit-actions"><button class="save" type="button" data-act="send-enquiry">Send enquiry</button><button class="cancel" type="button" data-act="close-enquiry">Cancel</button></div></div>';
+      }
+
+      async function showPlayer(p) {
+        current = p; editing = null; enquiryOpen = false; sponsorHtml = '';
+        renderList(); renderProfile();
+        var r = await sbClient.from('player_sponsors').select('*').eq('player_id', p.id);
+        if (current !== p) { return; }
+        sponsorHtml = (r.data || []).map(function (s) {
+          var img = '<img src="' + esc(s.logo_url) + '" alt="' + esc(s.sponsor_name || 'Sponsor') + '">';
+          return s.link ? '<a href="' + esc(s.link) + '" target="_blank" rel="noopener">' + img + '</a>' : img;
+        }).join('');
+        renderProfile();
+      }
+
+      /* ---------- actions ---------- */
+      async function save() {
+        var input = document.getElementById('editInput'); if (!input) { return; }
+        var val = input.value.trim(), update = {};
+        update[editing] = val || null;
+        var r = await sbClient.from('profiles').update(update).eq('id', current.id);
+        if (r.error) { alert('Error saving. Please try again.'); return; }
+        current[editing] = val || null;
+        editing = null; renderProfile();
+      }
+
+      async function sendEnquiry() {
+        var name = document.getElementById('eName').value.trim(), email = document.getElementById('eEmail').value.trim();
+        var phone = document.getElementById('ePhone').value.trim(), msg = document.getElementById('eMsg').value.trim();
+        if (!name || !email || !msg) { alert('Please fill in your name, email and message.'); return; }
+        var r = await sbClient.from('sponsor_enquiries').insert([{ player_id: current.id, enquirer_name: name, enquirer_email: email, enquirer_phone: phone || null, message: msg }]);
+        if (r.error) { alert('Error sending enquiry. Please try again.'); return; }
+        document.getElementById('enqOk').classList.remove('hidden');
+        ['eName', 'eEmail', 'ePhone', 'eMsg'].forEach(function (id) { document.getElementById(id).value = ''; });
+      }
+
+      async function uploadAvatar(file) {
+        if (!file) { return; }
+        var name = current.id + '.' + file.name.split('.').pop();
+        var up = await sbClient.storage.from('avatars').upload(name, file, { upsert: true });
+        if (up.error) { alert('Error uploading photo: ' + up.error.message); return; }
+        var url = sbClient.storage.from('avatars').getPublicUrl(name).data.publicUrl + '?t=' + Date.now();
+        var r = await sbClient.from('profiles').update({ avatar_url: url }).eq('id', current.id);
+        if (r.error) { alert('Photo uploaded but failed to save. Please try again.'); return; }
+        current.avatar_url = url;
+        renderList(); renderProfile();
+      }
+
+      document.getElementById('profile').addEventListener('click', function (e) {
+        var el = e.target.closest('[data-act]'); if (!el) { return; }
+        var act = el.getAttribute('data-act');
+        if (act === 'edit') { editing = el.getAttribute('data-f'); renderProfile(); }
+        else if (act === 'cancel') { editing = null; renderProfile(); }
+        else if (act === 'save') { save(); }
+        else if (act === 'enquire') { enquiryOpen = true; renderProfile(); }
+        else if (act === 'close-enquiry') { enquiryOpen = false; renderProfile(); }
+        else if (act === 'send-enquiry') { sendEnquiry(); }
+      });
+      document.getElementById('profile').addEventListener('change', function (e) {
+        if (e.target.id === 'avatarInput') { uploadAvatar(e.target.files[0]); }
+      });
+      document.getElementById('profile').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target.id === 'editInput' && e.target.tagName === 'INPUT') { save(); }
+      });
+      document.getElementById('plist').addEventListener('click', function (e) {
+        var c = e.target.closest('[data-id]'); if (!c) { return; }
+        var p = players.filter(function (x) { return x.id === c.getAttribute('data-id'); })[0];
+        if (p) { showPlayer(p); document.getElementById('profile').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      });
+      document.getElementById('search').addEventListener('input', renderList);
+      document.getElementById('signOutBtn').addEventListener('click', function () { PDA.signOut(); });
+
+      (async function () {
+        var access = await PDA.requireAccess();
+        if (!access) { return; }
+        me = access.session.user.id; isAdmin = access.isAdmin;
+        var r = await sbClient.from('profiles').select(COLS).or('access.eq.academy,access.eq.both').order('full_name', { ascending: true });
+        if (r.error) { document.getElementById('plist').innerHTML = '<p class="empty">Error loading players.</p>'; return; }
+        players = r.data || [];
+        renderList();
+        var own = players.filter(function (p) { return p.id === me; })[0];
+        if (own || players.length) { showPlayer(own || players[0]); }
+      })();
+    </script>
+  </body>
+</html>
