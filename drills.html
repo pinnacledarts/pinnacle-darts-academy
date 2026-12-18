@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drills | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+      .tab { padding: 11px 20px; font: inherit; font-size: 15px; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+      .tab.active { color: #111213; background: var(--gold); border-color: var(--gold); font-weight: bold; }
+      .tab:focus-visible, .drill-card:focus-visible, .opt:focus-visible, .pill:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+      .hidden { display: none !important; }
+
+      .drill-list { display: grid; gap: 12px; margin-bottom: 30px; }
+      .drill-card { display: block; width: 100%; text-align: left; font: inherit; color: var(--cream); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; cursor: pointer; transition: border-color 0.18s ease, background-color 0.18s ease; }
+      .drill-card:hover { border-color: var(--gold); background: #202123; }
+      .drill-card h3 { margin: 0 0 6px; font-size: 18px; }
+      .drill-card p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); white-space: pre-line; }
+      .drill-card .go { color: var(--gold); font-size: 13px; font-weight: bold; margin-top: 10px; display: block; }
+
+      .picker { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px; }
+      .picker label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+      .picker select, .num-input { width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; }
+      .picker select:focus, .num-input:focus { border-color: var(--gold); outline: none; }
+      .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+      .pill { padding: 9px 16px; font: inherit; font-size: 14px; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+      .pill.active { color: #111213; background: var(--gold); border-color: var(--gold); font-weight: bold; }
+      .chart-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 30px; }
+      .chart-note { text-align: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+      /* ---- Full screen drill ---- */
+      #overlay { position: fixed; inset: 0; background: var(--bg); z-index: 1000; overflow-y: auto; touch-action: manipulation; }
+      #overlay .inner { max-width: 600px; margin: 0 auto; padding: 20px 20px 40px; }
+      .close-x { background: none; border: 0; color: var(--muted); font-size: 28px; cursor: pointer; padding: 4px 8px 4px 0; margin-bottom: 8px; }
+      .close-x:hover { color: var(--gold); }
+      .drill-title { font-size: 24px; margin: 0 0 18px; }
+      .banner { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; margin-bottom: 20px; color: var(--muted); line-height: 1.5; white-space: pre-line; }
+      .banner strong { color: var(--cream); }
+      .progress { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+      .prompt { background: var(--panel); border: 1px solid var(--gold); border-radius: 16px; text-align: center; font-size: 28px; font-weight: bold; padding: 30px 20px; margin-bottom: 24px; }
+      .prompt.sub { font-size: 22px; }
+      .prompt-desc { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; color: var(--muted); line-height: 1.6; white-space: pre-line; }
+      .opt { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; font: inherit; font-size: 17px; color: var(--cream); background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 12px; cursor: pointer; }
+      .opt:hover { border-color: var(--gold); }
+      .opt.sel { border-color: var(--gold); background: var(--gold-soft); }
+      .opt .pts { color: var(--muted); font-size: 14px; }
+      .logged { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; margin-bottom: 16px; font-size: 14px; color: var(--cream); }
+      .logged .hd { font-size: 13px; color: var(--muted); font-weight: bold; margin-bottom: 8px; }
+      .logged div + div { padding-top: 4px; }
+      .actions { margin-top: 22px; display: grid; gap: 12px; }
+      .btn-green { display: block; width: 100%; padding: 16px; font: inherit; font-size: 16px; font-weight: bold; background: #4dd88a; color: #111213; border: 0; border-radius: 14px; cursor: pointer; }
+      .center { text-align: center; }
+      .done { text-align: center; padding: 30px 0; }
+      .trophy { font-size: 72px; display: inline-block; animation: pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1); }
+      .done .big { font-size: 26px; font-weight: bold; color: #4dd88a; margin: 12px 0 8px; }
+      .done p { color: var(--muted); font-size: 17px; margin: 0 0 10px; }
+      .done .grade { color: var(--cream); font-weight: bold; font-size: 20px; }
+      .done .best { color: var(--gold); font-weight: bold; }
+      .err { color: #f2b8b2; text-align: center; margin-top: 16px; font-size: 14px; }
+      @keyframes pop { 0% { transform: scale(0) rotate(-15deg); opacity: 0; } 60% { transform: scale(1.2) rotate(8deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+      @media (prefers-reduced-motion: reduce) { .trophy { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="index.html">&larr; Back to home</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Drills</span>
+        <h1>Practise. <span>Improve.</span></h1>
+      </section>
+
+      <div class="tabs">
+        <button class="tab active" id="tabNew" type="button">New drill</button>
+        <button class="tab" id="tabProgress" type="button">Progress</button>
+      </div>
+
+      <div id="paneNew"><div id="drillList" class="drill-list"><p class="empty">Loading drills...</p></div></div>
+
+      <div id="paneProgress" class="hidden">
+        <div class="picker">
+          <label for="progressSelect">Select drill</label>
+          <select id="progressSelect"></select>
+        </div>
+        <div class="pills" id="filterPills">
+          <button class="pill active" type="button" data-f="recent15">Last 15</button>
+          <button class="pill" type="button" data-f="today">Today</button>
+          <button class="pill" type="button" data-f="7days">7 days</button>
+          <button class="pill" type="button" data-f="30days">30 days</button>
+        </div>
+        <div class="chart-card" id="chartBox"><p class="empty">Select a drill to view your progress.</p></div>
+      </div>
+    </main>
+
+    <div id="overlay" class="hidden"><div class="inner"><button class="close-x" type="button" data-act="close" aria-label="Close">&times;</button><div id="overlayBody"></div></div></div>
+
+    <script>
+      var currentUserId = null;
+      var allDrills = [];
+      var drillState = null;      // the drill currently running
+      var submitting = false;
+      var progressFilter = 'recent15';
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      /* ---------- random checkouts ---------- */
+      var VALID_CHECKOUTS = [];
+      (function () {
+        var impossible = [159, 162, 163, 165, 166, 168, 169];
+        for (var n = 2; n <= 170; n++) { if (impossible.indexOf(n) === -1) { VALID_CHECKOUTS.push(n); } }
+      })();
+      function randomCheckout(min, max) {
+        var lo = min != null ? min : 2, hi = max != null ? max : 170;
+        var pool = VALID_CHECKOUTS.filter(function (n) { return n >= lo && n <= hi; });
+        if (!pool.length) { pool = VALID_CHECKOUTS; }
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+      function expandSteps(raw) {
+        var sorted = (raw || []).slice().sort(function (a, b) { return a.sort_order - b.sort_order; });
+        var out = [];
+        sorted.forEach(function (t) {
+          if (t.entry_type === 'random_checkout') {
+            var rounds = t.repeat_count || 1;
+            for (var i = 0; i < rounds; i++) {
+              out.push(Object.assign({}, t, { target_name: 'Checkout: ' + randomCheckout(t.checkout_min, t.checkout_max), stepKey: t.id + '_r' + i }));
+            }
+          } else {
+            out.push(Object.assign({}, t, { stepKey: t.id }));
+          }
+        });
+        return out;
+      }
+
+      /* ---------- drill list ---------- */
+      async function loadDrills() {
+        var r = await sbClient.from('drills')
+          .select('*, drill_targets(id, target_name, sort_order, is_subtitle, entry_type, repeat_count, checkout_min, checkout_max, description, drill_score_options(id, label, points, sort_order))')
+          .or('section.eq.academy,section.eq.both').order('created_at', { ascending: false });
+        var box = document.getElementById('drillList');
+        if (r.error || !r.data || !r.data.length) { box.innerHTML = '<p class="empty">No drills available yet.</p>'; return; }
+        allDrills = r.data;
+        box.innerHTML = allDrills.map(function (d) {
+          return '<button type="button" class="drill-card" data-drill="' + esc(d.id) + '"><h3>' + esc(d.title) + '</h3>' +
+            (d.description ? '<p>' + esc(d.description) + '</p>' : '') + '<span class="go">Start drill &rarr;</span></button>';
+        }).join('');
+      }
+
+      function startDrill(id) {
+        var d = allDrills.filter(function (x) { return String(x.id) === String(id); })[0];
+        if (!d) { return; }
+        drillState = { id: d.id, title: d.title, description: d.description, steps: expandSteps(d.drill_targets), idx: 0, answers: {},
+          gradeBands: d.grade_bands || [], startingScore: d.starting_score || 0, stayUntilHit: !!d.stay_until_hit, startTime: Date.now() };
+        document.getElementById('overlay').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        document.getElementById('overlay').scrollTop = 0;
+        renderStep();
+      }
+      function closeDrill() {
+        document.getElementById('overlay').classList.add('hidden');
+        document.body.style.overflow = '';
+        drillState = null;
+      }
+
+      /* ---------- step screen ---------- */
+      function sortedOptions(step) {
+        return (step.drill_score_options || []).slice().sort(function (a, b) { return a.sort_order - b.sort_order; });
+      }
+      function backBtn() {
+        return '<button class="btn-ghost" type="button" data-act="back">Back</button>';
+      }
+      function renderStep() {
+        var s = drillState, body = document.getElementById('overlayBody');
+        var steps = s.steps, idx = s.idx;
+        var head = '<h2 class="drill-title">' + esc(s.title) + '</h2>';
+
+        var sub = null;
+        for (var i = Math.min(idx, steps.length - 1); i >= 0; i--) { if (steps[i].is_subtitle) { sub = steps[i]; break; } }
+        var banner = '';
+        if (sub) { banner = '<div class="banner"><strong>' + esc(sub.target_name) + '</strong>' + (sub.description ? '<br>' + esc(sub.description) : '') + '</div>'; }
+        else if (s.description) { banner = '<div class="banner">' + esc(s.description) + '</div>'; }
+
+        if (idx >= steps.length) {
+          body.innerHTML = head + banner + '<div class="done"><p>You\'re all done! Ready to submit your attempt?</p>' +
+            '<div class="actions"><button class="btn-gold" type="button" id="submitBtn" data-act="submit">Submit attempt</button>' + (idx > 0 ? backBtn() : '') + '</div></div>';
+          return;
+        }
+
+        var step = steps[idx];
+        var progress = '<div class="progress">Step ' + (idx + 1) + ' of ' + steps.length + '</div>';
+
+        if (step.is_subtitle) {
+          body.innerHTML = head + progress + '<div class="prompt sub">' + esc(step.target_name) + '</div>' +
+            (step.description ? '<div class="prompt-desc">' + esc(step.description) + '</div>' : '') +
+            '<div class="actions"><button class="btn-gold" type="button" data-act="next-sub">Continue</button>' + backBtn() + '</div>';
+          return;
+        }
+
+        var prompt = '<div class="prompt">' + esc(step.target_name) + '</div>';
+
+        if (step.entry_type === 'manual') {
+          if (s.stayUntilHit) {
+            var lm = s.answers[step.stepKey] || [];
+            body.innerHTML = head + banner + progress + prompt +
+              (lm.length ? '<div class="logged"><div class="hd">Logged attempts (' + lm.length + ')</div>' + lm.map(function (a, i) { return '<div>' + (i + 1) + '. ' + a.points + ' pts</div>'; }).join('') + '</div>' : '') +
+              '<input class="num-input" type="number" step="any" inputmode="decimal" id="manualInput" placeholder="Enter score">' +
+              '<div class="actions"><button class="btn-gold" type="button" data-act="log-manual">Log attempt</button>' +
+              (lm.length ? '<button class="btn-green" type="button" data-act="advance">Got it, next target</button>' : '') + backBtn() + '</div>';
+            return;
+          }
+          var ex = s.answers[step.stepKey] ? s.answers[step.stepKey].points : '';
+          body.innerHTML = head + banner + progress + prompt +
+            '<input class="num-input" type="number" step="any" inputmode="decimal" id="manualInput" value="' + esc(ex) + '" placeholder="Enter score">' +
+            '<div class="actions"><button class="btn-gold" type="button" data-act="next-manual">Continue</button>' + backBtn() + '</div>';
+          return;
+        }
+
+        var options = sortedOptions(step);
+        if (s.stayUntilHit) {
+          var la = s.answers[step.stepKey] || [];
+          body.innerHTML = head + banner + progress + prompt +
+            (la.length ? '<div class="logged"><div class="hd">Logged attempts (' + la.length + ')</div>' + la.map(function (a, i) { return '<div>' + (i + 1) + '. ' + esc(a.label) + ' &mdash; ' + a.points + ' pts</div>'; }).join('') + '</div>' : '') +
+            options.map(function (o, i) { return '<button type="button" class="opt" data-act="log-opt" data-i="' + i + '"><span>' + esc(o.label) + '</span><span class="pts">' + o.points + ' pts</span></button>'; }).join('') +
+            '<div class="actions">' + (la.length ? '<button class="btn-green" type="button" data-act="advance">Got it, next target</button>' : '') + backBtn() + '</div>';
+          return;
+        }
+        var sel = s.answers[step.stepKey] ? String(s.answers[step.stepKey].score_option_id) : null;
+        body.innerHTML = head + banner + progress + prompt +
+          options.map(function (o, i) {
+            var on = sel !== null && sel === String(o.id);
+            return '<button type="button" class="opt' + (on ? ' sel' : '') + '" data-act="pick-opt" data-i="' + i + '"><span>' + esc(o.label) + '</span><span class="pts">' + o.points + ' pts' + (on ? ' &#10003;' : '') + '</span></button>';
+          }).join('') +
+          '<div class="actions">' + backBtn() + '</div>';
+      }
+
+      function currentStep() { return drillState.steps[drillState.idx]; }
+      function manualValue() {
+        var input = document.getElementById('manualInput');
+        if (!input || input.value === '') { alert('Please enter a score.'); return null; }
+        var n = parseFloat(input.value);
+        if (isNaN(n)) { alert('Please enter a valid number.'); return null; }
+        return n;
+      }
+
+      async function onOverlayClick(e) {
+        var el = e.target.closest('[data-act]');
+        if (!el || !drillState) { return; }
+        var act = el.getAttribute('data-act');
+        var s = drillState, step = s.steps[s.idx];
+        var o = el.getAttribute('data-i') != null && step ? sortedOptions(step)[parseInt(el.getAttribute('data-i'), 10)] : null;
+
+        if (act === 'close') { closeDrill(); return; }
+        if (act === 'back') {
+          if (s.idx > 0) { s.idx--; renderStep(); } else { closeDrill(); }
+          return;
+        }
+        if (act === 'next-sub') { s.idx++; renderStep(); return; }
+        if (act === 'next-manual') {
+          var n = manualValue(); if (n === null) { return; }
+          s.answers[step.stepKey] = { target_id: step.id, score_option_id: null, points: n };
+          s.idx++; renderStep(); return;
+        }
+        if (act === 'log-manual') {
+          var n2 = manualValue(); if (n2 === null) { return; }
+          if (!Array.isArray(s.answers[step.stepKey])) { s.answers[step.stepKey] = []; }
+          s.answers[step.stepKey].push({ target_id: step.id, score_option_id: null, points: n2 });
+          renderStep(); return;
+        }
+        if (act === 'pick-opt' && o) {
+          s.answers[step.stepKey] = { target_id: step.id, score_option_id: o.id, points: o.points };
+          s.idx++; renderStep(); return;
+        }
+        if (act === 'log-opt' && o) {
+          if (!Array.isArray(s.answers[step.stepKey])) { s.answers[step.stepKey] = []; }
+          s.answers[step.stepKey].push({ target_id: step.id, score_option_id: o.id, points: o.points, label: o.label });
+          renderStep(); return;
+        }
+        if (act === 'advance') { s.idx++; renderStep(); return; }
+        if (act === 'submit') { submitAttempt(); return; }
+        if (act === 'again') { startDrill(s.id); return; }
+        if (act === 'retry') { saveBreakdown(); return; }
+      }
+
+      /* ---------- submit ---------- */
+      async function submitAttempt() {
+        if (submitting) { return; }
+        submitting = true;
+        var s = drillState, body = document.getElementById('overlayBody');
+        var btn = document.getElementById('submitBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+        function fail(msg) {
+          submitting = false;
+          if (btn) { btn.disabled = false; btn.textContent = 'Submit attempt'; }
+          body.insertAdjacentHTML('beforeend', '<p class="err">' + msg + '</p>');
+        }
+        var sess = await sbClient.auth.getSession();
+        if (sess.error || !sess.data.session) { fail('Your session needs refreshing. Please sign in again, then press Submit again. Your answers are still here.'); return; }
+
+        var entries = [];
+        Object.keys(s.answers).forEach(function (k) {
+          var v = s.answers[k];
+          if (Array.isArray(v)) { entries = entries.concat(v); } else { entries.push(v); }
+        });
+        var total = (s.startingScore || 0) + entries.reduce(function (sum, e) { return sum + e.points; }, 0);
+        var seconds = Math.round((Date.now() - s.startTime) / 1000);
+
+        var prev = await sbClient.from('drill_attempts').select('total_score').eq('drill_id', s.id).eq('player_id', currentUserId).order('total_score', { ascending: false }).limit(1);
+        s.previousBest = (prev.data && prev.data.length) ? prev.data[0].total_score : null;
+
+        var att = await sbClient.from('drill_attempts').insert([{ drill_id: s.id, player_id: currentUserId, total_score: total, time_taken_seconds: seconds, attempt_date: new Date().toISOString().split('T')[0] }]).select();
+        if (att.error || !att.data) { fail('Error submitting attempt. Please try again.'); return; }
+
+        var attemptId = att.data[0].id;
+        s.pendingRows = entries.map(function (en) { return { attempt_id: attemptId, target_id: en.target_id, score_option_id: en.score_option_id, points: en.points }; });
+        s.pendingTotal = total;
+        await saveBreakdown();
+      }
+
+      async function saveBreakdown() {
+        var s = drillState, body = document.getElementById('overlayBody');
+        var rows = s.pendingRows || [];
+        var res = { error: null };
+        if (rows.length) {
+          res = await sbClient.from('drill_attempt_scores').insert(rows);
+          if (res.error) { res = await sbClient.from('drill_attempt_scores').insert(rows); }
+        }
+        submitting = false;
+        if (res.error) {
+          body.innerHTML = '<h2 class="drill-title">' + esc(s.title) + '</h2><div class="done">' +
+            '<p class="err">Your total score was saved, but there was a problem saving the breakdown.</p>' +
+            '<p>' + esc(res.error.message) + '</p>' +
+            '<div class="actions"><button class="btn-gold" type="button" data-act="retry">Retry saving breakdown</button></div></div>';
+          return;
+        }
+        var grade = null;
+        (s.gradeBands || []).forEach(function (gb) { if (s.pendingTotal >= gb.min) { grade = gb.label; } });
+        body.innerHTML = '<h2 class="drill-title">' + esc(s.title) + '</h2><div class="done"><div class="trophy">&#127942;</div>' +
+          '<div class="big">Well done!</div><p>Total score: ' + s.pendingTotal + '</p>' +
+          (grade ? '<p class="grade">Grade: ' + esc(grade) + '</p>' : '') +
+          ((s.previousBest != null && s.pendingTotal > s.previousBest) ? '<p class="best">New high score!</p>' : '') +
+          '<div class="actions"><button class="btn-gold" type="button" data-act="again">Start another attempt</button><button class="btn-ghost" type="button" data-act="close">Close</button></div></div>';
+      }
+
+      /* ---------- progress chart ---------- */
+      async function loadProgressOptions() {
+        var r = await sbClient.from('drills').select('id, title').order('title');
+        var sel = document.getElementById('progressSelect');
+        sel.innerHTML = '<option value="">-- Select a drill --</option>' + (r.data || []).map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.title) + '</option>'; }).join('');
+      }
+
+      async function loadProgress() {
+        var drillId = document.getElementById('progressSelect').value;
+        var box = document.getElementById('chartBox');
+        if (!drillId) { box.innerHTML = '<p class="empty">Select a drill to view your progress.</p>'; return; }
+        var r = await sbClient.from('drill_attempts').select('*').eq('drill_id', drillId).eq('player_id', currentUserId).order('attempt_date', { ascending: true });
+        var all = r.data || [], data = all;
+        var today = new Date(); today.setHours(0, 0, 0, 0);
+        if (progressFilter === 'today') {
+          var ts = today.toISOString().split('T')[0];
+          data = all.filter(function (a) { return a.attempt_date === ts; });
+        } else if (progressFilter === '7days' || progressFilter === '30days') {
+          var cut = new Date(today); cut.setDate(cut.getDate() - (progressFilter === '7days' ? 7 : 30));
+          data = all.filter(function (a) { return new Date(a.attempt_date) >= cut; });
+        } else {
+          data = all.slice(-15);
+        }
+        if (!data.length) { box.innerHTML = '<p class="empty">No attempts in this range.</p>'; return; }
+
+        var max = 0;
+        data.forEach(function (d) { if (d.total_score > max) { max = d.total_score; } });
+        var chartMax = max > 0 ? max : 1;
+        var L = 14, R = 4, T = 8, B = 16, W = 100 - L - R, H = 100 - T - B;
+        var pts = data.map(function (d, i) {
+          return { x: L + (data.length > 1 ? (i / (data.length - 1)) * W : W / 2), y: T + H - (d.total_score / chartMax) * H, score: d.total_score,
+            label: new Date(d.attempt_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), full: d.attempt_date };
+        });
+        var path = pts.map(function (p, i) { return (i === 0 ? 'M' : 'L') + p.x + ',' + p.y; }).join(' ');
+        var grid = '';
+        for (var k = 0; k <= 4; k++) {
+          var val = Math.round((chartMax / 4) * k), y = T + H - (val / chartMax) * H;
+          grid += '<text x="' + (L - 3) + '" y="' + (y + 1) + '" font-size="3" text-anchor="end" fill="#a9a8a3">' + val + '</text>' +
+            '<line x1="' + L + '" y1="' + y + '" x2="' + (100 - R) + '" y2="' + y + '" stroke="#2a2b2e" stroke-width="0.3"/>';
+        }
+        var marks = pts.map(function (p) {
+          return '<circle cx="' + p.x + '" cy="' + p.y + '" r="1.5" fill="#e4be61"><title>' + esc(p.full) + ': ' + p.score + '</title></circle>' +
+            '<text x="' + p.x + '" y="' + (p.y - 3) + '" font-size="3" text-anchor="middle" fill="#f6f3eb">' + p.score + '</text>' +
+            '<text x="' + p.x + '" y="' + (100 - B + 6) + '" font-size="3" text-anchor="middle" fill="#a9a8a3">' + esc(p.label) + '</text>';
+        }).join('');
+        box.innerHTML = '<svg viewBox="0 0 100 100" style="width:100%;height:320px;" role="img" aria-label="Score progress chart">' + grid +
+          '<line x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (100 - B) + '" stroke="#454139" stroke-width="0.5"/>' +
+          '<line x1="' + L + '" y1="' + (100 - B) + '" x2="' + (100 - R) + '" y2="' + (100 - B) + '" stroke="#454139" stroke-width="0.5"/>' +
+          '<path d="' + path + '" fill="none" stroke="#e4be61" stroke-width="1"/>' + marks + '</svg>' +
+          '<div class="chart-note">' + data.length + ' attempt(s), earliest to most recent, left to right</div>';
+      }
+
+      /* ---------- wiring ---------- */
+      function showPane(name) {
+        document.getElementById('paneNew').classList.toggle('hidden', name !== 'new');
+        document.getElementById('paneProgress').classList.toggle('hidden', name !== 'progress');
+        document.getElementById('tabNew').classList.toggle('active', name === 'new');
+        document.getElementById('tabProgress').classList.toggle('active', name === 'progress');
+        if (name === 'progress') { loadProgressOptions(); }
+      }
+      document.getElementById('tabNew').addEventListener('click', function () { showPane('new'); });
+      document.getElementById('tabProgress').addEventListener('click', function () { showPane('progress'); });
+      document.getElementById('drillList').addEventListener('click', function (e) {
+        var c = e.target.closest('[data-drill]'); if (c) { startDrill(c.getAttribute('data-drill')); }
+      });
+      document.getElementById('overlay').addEventListener('click', onOverlayClick);
+      document.getElementById('progressSelect').addEventListener('change', loadProgress);
+      document.getElementById('filterPills').addEventListener('click', function (e) {
+        var p = e.target.closest('.pill'); if (!p) { return; }
+        progressFilter = p.getAttribute('data-f');
+        document.querySelectorAll('#filterPills .pill').forEach(function (x) { x.classList.remove('active'); });
+        p.classList.add('active');
+        loadProgress();
+      });
+      document.getElementById('signOutBtn').addEventListener('click', function () { PDA.signOut(); });
+
+      (async function () {
+        var access = await PDA.requireAccess();
+        if (!access) { return; }
+        currentUserId = access.session.user.id;
+        loadDrills();
+      })();
+    </script>
+  </body>
+</html>
