@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Session | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .hidden { display: none !important; }
+      .back { display: inline-block; margin: 14px 0 0; color: var(--muted); text-decoration: none; font-size: 14px; }
+      .back:hover { color: var(--gold); }
+      .loading { color: var(--muted); padding: 20px 0; }
+      .content-box { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+      .ls-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+      .ls-card h3 { margin: 0 0 14px; font-size: 18px; color: var(--cream); }
+      .ls-card h4 { margin: 20px 0 8px; font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--gold); }
+      .ls-card label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+      .ls-card select, .ls-card input[type="text"], .ls-card input[type="number"], .ls-card input[type="date"], .search {
+        width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 16px; font-family: Arial, sans-serif; background: var(--input); color: var(--cream);
+      }
+      .ls-card select:focus, .ls-card input:focus, .search:focus { border-color: var(--gold); outline: none; }
+      .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+      .chk { display: flex; align-items: center; gap: 10px; font-weight: normal !important; font-size: 15px !important; color: var(--cream) !important; margin: 4px 0 !important; padding: 6px 0; }
+      .chk input { width: 20px !important; height: 20px; accent-color: #e4be61; }
+      .chk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 12px; margin-bottom: 14px; }
+      .hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
+      .msg { padding: 11px 14px; border-radius: 12px; font-size: 14px; margin-top: 12px; }
+      .msg.ok { background: var(--gold-soft); border: 1px solid var(--gold); color: var(--cream); }
+      .msg.err { background: rgba(226,90,80,0.12); border: 1px solid rgba(226,90,80,0.5); color: #f2b8b2; }
+      .save-btn { background: var(--gold); color: #111213; border: 0; border-radius: 12px; padding: 13px 22px; font: inherit; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 14px; }
+      .save-btn:hover { filter: brightness(1.08); }
+      .cancel-btn { background: transparent; color: var(--cream); border: 1px solid var(--border); border-radius: 12px; padding: 12px 20px; font: inherit; font-size: 15px; cursor: pointer; }
+      .cancel-btn:hover { border-color: var(--gold); color: var(--gold); }
+      .save-btn.sm, .cancel-btn.sm { padding: 10px 14px; font-size: 13px; margin-top: 0; border-radius: 10px; }
+      .save-btn:focus-visible, .cancel-btn:focus-visible, .sess-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+      .sess-btn { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; background: var(--input); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 8px; cursor: pointer; font-family: Arial, sans-serif; font-size: 15px; color: var(--cream); }
+      .sess-btn:hover { border-color: var(--gold); }
+      .sess-btn.open { border-color: var(--gold); background: var(--gold-soft); }
+      .badge { font-size: 11px; font-weight: bold; padding: 4px 11px; border-radius: 999px; background: #2a2b2e; color: var(--cream); text-transform: capitalize; white-space: nowrap; }
+      .badge.st-checkin { background: var(--gold-soft); color: var(--gold); }
+      .badge.st-drills { background: rgba(90,150,230,0.18); color: #9cc4f5; }
+      .badge.st-matches { background: rgba(77,216,138,0.15); color: #7fe3ae; }
+      .badge.st-finished, .badge.st-published { background: #2a2b2e; color: var(--muted); }
+      .mh-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+      .mh-top h3 { margin: 0 0 2px; }
+      .mh-status { min-width: 150px; }
+      .mh-status label { margin-top: 0; }
+      .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+      .chip { background: #2a2b2e; border-radius: 999px; padding: 5px 13px; font-size: 13px; font-weight: bold; color: var(--cream); }
+      .chip.warn { background: var(--gold-soft); color: var(--gold); font-size: 12px; }
+      .settings { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--border); }
+      .count { font-size: 15px; margin-bottom: 10px; }
+      .plist { display: flex; flex-direction: column; gap: 6px; }
+      .prow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; background: var(--input); border: 1px solid #2a2b2e; border-radius: 12px; font-size: 15px; }
+      .prow.in { background: rgba(77,216,138,0.08); border-color: rgba(77,216,138,0.25); }
+      .att { display: flex; align-items: center; gap: 8px; }
+      .att label { margin: 0; }
+      .att input { width: 64px !important; padding: 8px !important; text-align: center; }
+      .search { margin-bottom: 4px; }
+      .board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+      .board { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; background: var(--input); min-height: 90px; }
+      .board.st-b-match { background: rgba(77,216,138,0.08); border-color: rgba(77,216,138,0.3); }
+      .board.st-b-drills { background: rgba(90,150,230,0.1); border-color: rgba(90,150,230,0.3); }
+      .board-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; }
+      .badge.st-b-free { background: #2a2b2e; color: var(--muted); }
+      .badge.st-b-drills { background: rgba(90,150,230,0.18); color: #9cc4f5; }
+      .badge.st-b-match { background: rgba(77,216,138,0.15); color: #7fe3ae; }
+      .bp { font-size: 14px; padding: 2px 0; }
+      .preview { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 4px; }
+      .rd { font-size: 12px; font-weight: bold; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+      .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; margin-bottom: 4px; }
+      .stat { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; border-bottom: 1px solid #2a2b2e; }
+      .stat em { color: #7fe3ae; font-style: normal; font-size: 12px; }
+      .pub-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 10px; }
+      .pubtab { border-collapse: collapse; width: 100%; font-size: 14px; }
+      .pubtab th { color: var(--gold); font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; }
+      .pubtab th, .pubtab td { padding: 8px 6px; border-bottom: 1px solid #2a2b2e; text-align: center; white-space: nowrap; }
+      .pubtab th:first-child, .pubtab td:first-child { text-align: left; white-space: normal; min-width: 110px; }
+      .pub-in { width: 60px !important; padding: 8px !important; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="index.html">&larr; Back to home</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Admin</span>
+        <h1>Live Academy <span>session.</span></h1>
+      </section>
+      <div id="lsGuard"><p class="loading">Loading...</p></div>
+      <div id="lsApp" style="display:none;">
+        <div class="ls-card">
+          <h3>Start a new live session</h3>
+          <div class="row">
+            <div><label>Academy group</label><select id="newGroup"></select></div>
+            <div><label>Date</label><input type="date" id="newDate" /></div>
+          </div>
+          <div class="row">
+            <div><label>Starting score</label><select id="newStart"><option value="301">301</option><option value="501" selected>501</option><option value="701">701</option><option value="1001">1001</option></select></div>
+            <div><label>Legs to win (first to)</label><input type="number" id="newLegs" min="1" value="2" /></div>
+            <div><label>Boards available</label><input type="number" id="newBoards" min="1" value="8" /></div>
+          </div>
+          <label>Drills for this session</label>
+          <div id="newDrills" class="chk-grid"></div>
+          <button class="save-btn" onclick="createSession()">Create session</button>
+          <div id="createMsg" class="msg" style="display:none;"></div>
+        </div>
+        <div class="ls-card">
+          <h3>Sessions</h3>
+          <div id="sessionList"></div>
+        </div>
+        <div id="lsManage" style="display:none;">
+          <div class="ls-card" id="manageHead"></div>
+          <div class="ls-card"><h3>Check-in</h3><div id="checkinBox"></div></div>
+          <div class="ls-card"><h3>Boards</h3><div id="boardsBox"></div></div>
+          <div class="ls-card"><h3>Fixtures</h3><div id="fixturesBox"></div></div>
+          <div class="ls-card"><h3>Publish results</h3><div id="publishBox"></div></div>
+        </div>
+      </div>
+      <p style="height:30px;margin:0;"></p>
+    </main>
+    <script>
+      var STATUS_LABELS = { setup: 'Setup', checkin: 'Check-in', drills: 'Drills', matches: 'Matches', finished: 'Finished', published: 'Published' };
+      var groups = [];
+      var drillsList = [];
+      var cfg = { attitude_default: 2 };
+      var sessionsCache = [];
+      var currentSession = null;
+      var memberCache = [];
+      var attendeeCache = [];
+      var boardCache = [];
+      var boardPlayerCache = [];
+      var rtChannel = null;
+      var pollTimer = null;
+      var refreshTimer = null;
+      var memberSearch = '';
+      var matchCache = [];
+      var previewData = null;
+      var pubRows = null;
+
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function pName(p) { if (!p) { return 'Unknown'; } return p.full_name || p.username || 'Unknown'; }
+      function todayStr() {
+        var d = new Date();
+        var m = d.getMonth() + 1; var day = d.getDate();
+        return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+      }
+      function fmtDate(s) {
+        if (!s) { return ''; }
+        return new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+      function groupName(id) {
+        var g = groups.filter(function(x) { return x.id === id; })[0];
+        return g ? g.name : 'Group ' + id;
+      }
+
+      async function initPage() {
+        var access = await PDA.requireAccess({ admin: true });
+        if (!access) { return; }
+        $('lsGuard').style.display = 'none';
+        $('lsApp').style.display = 'block';
+        $('newDate').value = todayStr();
+        var results = await Promise.all([
+          sbClient.from('academy_leagues').select('id, name, status').eq('status', 'active').order('name'),
+          sbClient.from('drills').select('id, title').or('section.eq.academy,section.eq.both').order('title'),
+          sbClient.from('academy_points_config').select('key, value')
+        ]);
+        if (results[0].error || results[2].error) {
+          $('lsGuard').style.display = 'block';
+          $('lsGuard').innerHTML = '<div class="content-box"><p class="loading">Live sessions are not set up yet. Run the database SQL first.</p></div>';
+          $('lsApp').style.display = 'none';
+          return;
+        }
+        groups = results[0].data || [];
+        drillsList = results[1].data || [];
+        (results[2].data || []).forEach(function(c) { cfg[c.key] = Number(c.value); });
+        $('newGroup').innerHTML = '<option value="">Choose group...</option>' + groups.map(function(g) { return '<option value="' + g.id + '">' + esc(g.name) + '</option>'; }).join('');
+        $('newDrills').innerHTML = drillsList.length ? drillsList.map(function(d) {
+          return '<label class="chk"><input type="checkbox" name="newDrill" value="' + d.id + '" /> ' + esc(d.title) + '</label>';
+        }).join('') : '<p class="hint">No drills found.</p>';
+        await loadSessions();
+      }
+
+      async function loadSessions() {
+        var r = await sbClient.from('academy_live_sessions').select('*').order('session_date', { ascending: false }).order('id', { ascending: false }).limit(20);
+        sessionsCache = r.data || [];
+        if (!sessionsCache.length) { $('sessionList').innerHTML = '<p class="hint">No live sessions yet.</p>'; return; }
+        $('sessionList').innerHTML = sessionsCache.map(function(s) {
+          var open = currentSession && currentSession.id === s.id;
+          return '<button class="sess-btn' + (open ? ' open' : '') + '" onclick="openSession(' + s.id + ')"><span><strong>' + esc(groupName(s.academy_league_id)) + '</strong><br><span class="hint">' + fmtDate(s.session_date) + ' · ' + s.start_score + ' · first to ' + s.legs_to_win + '</span></span><span class="badge st-' + s.status + '">' + (STATUS_LABELS[s.status] || s.status) + '</span></button>';
+        }).join('');
+      }
+
+      function showMsg(id, text, ok) {
+        var el = $(id);
+        el.textContent = text;
+        el.className = 'msg ' + (ok ? 'ok' : 'err');
+        el.style.display = text ? 'block' : 'none';
+      }
+
+      async function createSession() {
+        var leagueId = Number($('newGroup').value);
+        var date = $('newDate').value;
+        var start = Number($('newStart').value);
+        var legs = parseInt($('newLegs').value, 10);
+        var boards = parseInt($('newBoards').value, 10);
+        var drillIds = Array.prototype.slice.call(document.querySelectorAll('input[name="newDrill"]:checked')).map(function(c) { return Number(c.value); });
+        if (!leagueId) { showMsg('createMsg', 'Choose an academy group.', false); return; }
+        if (!date) { showMsg('createMsg', 'Choose a date.', false); return; }
+        if (!(legs >= 1)) { showMsg('createMsg', 'Legs to win must be at least 1.', false); return; }
+        if (!(boards >= 1)) { showMsg('createMsg', 'Enter the number of boards.', false); return; }
+        var sr = await sbClient.auth.getSession();
+        var ins = await sbClient.from('academy_live_sessions').insert([{
+          academy_league_id: leagueId, session_date: date, start_score: start, legs_to_win: legs,
+          num_boards: boards, drill_ids: drillIds, status: 'checkin', created_by: sr.data.session.user.id
+        }]).select().single();
+        if (ins.error) { showMsg('createMsg', 'Error: ' + ins.error.message, false); return; }
+        var rows = [];
+        for (var i = 1; i <= boards; i++) { rows.push({ session_id: ins.data.id, board_number: i }); }
+        var br = await sbClient.from('academy_live_boards').insert(rows);
+        if (br.error) { showMsg('createMsg', 'Session created but boards failed: ' + br.error.message, false); return; }
+        showMsg('createMsg', 'Session created. Check players in below.', true);
+        await loadSessions();
+        openSession(ins.data.id);
+      }
+
+      async function openSession(id) {
+        currentSession = sessionsCache.filter(function(s) { return s.id === id; })[0] || null;
+        if (!currentSession) { return; }
+        memberSearch = '';
+        $('lsManage').style.display = 'block';
+        await refreshSession();
+        subscribeSession();
+        loadSessions();
+        $('lsManage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function subscribeSession() {
+        if (rtChannel) { sbClient.removeChannel(rtChannel); rtChannel = null; }
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        var id = currentSession.id;
+        var ch = sbClient.channel('live-admin-' + id);
+        ['academy_live_attendees', 'academy_live_boards', 'academy_live_board_players', 'academy_live_matches', 'academy_live_sessions'].forEach(function(tbl) {
+          var filter = tbl === 'academy_live_sessions' ? 'id=eq.' + id : 'session_id=eq.' + id;
+          ch.on('postgres_changes', { event: '*', schema: 'public', table: tbl, filter: filter }, scheduleRefresh);
+        });
+        ch.subscribe();
+        rtChannel = ch;
+        pollTimer = setInterval(function() { refreshSession(true); }, 20000);
+      }
+
+      function scheduleRefresh() {
+        if (refreshTimer) { clearTimeout(refreshTimer); }
+        refreshTimer = setTimeout(function() { refreshSession(true); }, 400);
+      }
+
+      async function refreshSession(quiet) {
+        if (!currentSession) { return; }
+        var active = document.activeElement;
+        if (quiet && active && active.tagName === 'INPUT' && active.id !== 'memberSearch') { return; }
+        var sid = currentSession.id;
+        var res = await Promise.all([
+          sbClient.from('academy_live_sessions').select('*').eq('id', sid).single(),
+          sbClient.from('academy_league_players').select('player_id, profiles(full_name, username)').eq('academy_league_id', currentSession.academy_league_id),
+          sbClient.from('academy_live_attendees').select('*, profiles(full_name, username)').eq('session_id', sid),
+          sbClient.from('academy_live_boards').select('*').eq('session_id', sid).order('board_number'),
+          sbClient.from('academy_live_board_players').select('*, profiles(full_name, username)').eq('session_id', sid).order('throw_order'),
+          sbClient.from('academy_live_matches').select('*').eq('session_id', sid).order('round').order('id')
+        ]);
+        if (res[0].data) { currentSession = res[0].data; }
+        memberCache = res[1].data || [];
+        attendeeCache = res[2].data || [];
+        boardCache = res[3].data || [];
+        boardPlayerCache = res[4].data || [];
+        matchCache = res[5].data || [];
+        renderManage();
+      }
+
+      function renderManage() {
+        var s = currentSession;
+        var statusOpts = ['checkin', 'drills', 'matches', 'finished'].map(function(k) {
+          return '<option value="' + k + '"' + (s.status === k ? ' selected' : '') + '>' + STATUS_LABELS[k] + '</option>';
+        }).join('');
+        var drillNames = (s.drill_ids || []).map(function(id) {
+          var d = drillsList.filter(function(x) { return x.id === id; })[0];
+          return d ? d.title : '#' + id;
+        });
+        $('manageHead').innerHTML =
+          '<div class="mh-top"><div><h3>' + esc(groupName(s.academy_league_id)) + '</h3><div class="hint">' + fmtDate(s.session_date) + '</div></div>' +
+          '<div class="mh-status"><label>Stage</label><select onchange="setStatus(this.value)">' + statusOpts + '</select></div></div>' +
+          '<div class="chips"><span class="chip">' + s.start_score + '</span><span class="chip">First to ' + s.legs_to_win + '</span><span class="chip">' + s.num_boards + ' boards</span></div>' +
+          '<div class="hint" style="margin-top:8px;">Drills: ' + (drillNames.length ? esc(drillNames.join(', ')) : 'none chosen') + '</div>' +
+          '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;"><button class="cancel-btn" onclick="toggleSettings()">Edit settings</button><button class="cancel-btn" onclick="deleteSession()">Delete session</button></div>' +
+          '<div id="settingsBox" style="display:none;">' + settingsHtml() + '</div>';
+        renderCheckin();
+        renderBoards();
+        renderFixtures();
+        renderPublish();
+      }
+
+      function settingsHtml() {
+        var s = currentSession;
+        var scoreOpts = [301, 501, 701, 1001].map(function(v) { return '<option value="' + v + '"' + (s.start_score === v ? ' selected' : '') + '>' + v + '</option>'; }).join('');
+        var drillChecks = drillsList.map(function(d) {
+          var on = (s.drill_ids || []).indexOf(d.id) > -1;
+          return '<label class="chk"><input type="checkbox" name="editDrill" value="' + d.id + '"' + (on ? ' checked' : '') + ' /> ' + esc(d.title) + '</label>';
+        }).join('');
+        return '<div class="settings"><div class="row"><div><label>Starting score</label><select id="editStart">' + scoreOpts + '</select></div>' +
+          '<div><label>Legs to win</label><input id="editLegs" type="number" min="1" value="' + s.legs_to_win + '" /></div>' +
+          '<div><label>Boards</label><input id="editBoards" type="number" min="1" value="' + s.num_boards + '" /></div></div>' +
+          '<label>Drills</label><div class="chk-grid">' + drillChecks + '</div>' +
+          '<button class="save-btn" onclick="saveSettings()">Save settings</button><div id="settingsMsg" class="msg" style="display:none;"></div></div>';
+      }
+
+      function toggleSettings() {
+        var b = $('settingsBox');
+        if (b) { b.style.display = b.style.display === 'none' ? 'block' : 'none'; }
+      }
+
+      async function saveSettings() {
+        var start = Number($('editStart').value);
+        var legs = parseInt($('editLegs').value, 10);
+        var boards = parseInt($('editBoards').value, 10);
+        var drillIds = Array.prototype.slice.call(document.querySelectorAll('input[name="editDrill"]:checked')).map(function(c) { return Number(c.value); });
+        if (!(legs >= 1) || !(boards >= 1)) { showMsg('settingsMsg', 'Legs and boards must be at least 1.', false); return; }
+        var sid = currentSession.id;
+        var existing = boardCache.map(function(b) { return b.board_number; });
+        var maxExisting = existing.length ? Math.max.apply(null, existing) : 0;
+        if (boards < maxExisting) {
+          var inUse = boardPlayerCache.some(function(bp) { return bp.board_number > boards; }) || boardCache.some(function(b) { return b.board_number > boards && b.status !== 'free'; });
+          if (inUse) { showMsg('settingsMsg', 'Players are still on a board you are removing. Move them first.', false); return; }
+          var del = await sbClient.from('academy_live_boards').delete().eq('session_id', sid).gt('board_number', boards);
+          if (del.error) { showMsg('settingsMsg', 'Error: ' + del.error.message, false); return; }
+        } else if (boards > maxExisting) {
+          var rows = [];
+          for (var i = maxExisting + 1; i <= boards; i++) { rows.push({ session_id: sid, board_number: i }); }
+          var add = await sbClient.from('academy_live_boards').insert(rows);
+          if (add.error) { showMsg('settingsMsg', 'Error: ' + add.error.message, false); return; }
+        }
+        var up = await sbClient.from('academy_live_sessions').update({ start_score: start, legs_to_win: legs, num_boards: boards, drill_ids: drillIds }).eq('id', sid);
+        if (up.error) { showMsg('settingsMsg', 'Error: ' + up.error.message, false); return; }
+        await loadSessions();
+        await refreshSession();
+      }
+
+      async function setStatus(status) {
+        var r = await sbClient.from('academy_live_sessions').update({ status: status }).eq('id', currentSession.id);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        await loadSessions();
+        await refreshSession();
+      }
+
+      async function deleteSession() {
+        if (!confirm('Delete this live session and everything recorded in it? This cannot be undone.')) { return; }
+        var r = await sbClient.from('academy_live_sessions').delete().eq('id', currentSession.id);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        if (rtChannel) { sbClient.removeChannel(rtChannel); rtChannel = null; }
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        currentSession = null;
+        $('lsManage').style.display = 'none';
+        loadSessions();
+      }
+
+      function renderCheckin() {
+        var attMap = {};
+        attendeeCache.forEach(function(a) { attMap[a.player_id] = a; });
+        var people = {};
+        memberCache.forEach(function(m) { if (m.profiles) { people[m.player_id] = m.profiles; } });
+        attendeeCache.forEach(function(a) { if (!people[a.player_id]) { people[a.player_id] = a.profiles; } });
+        var list = Object.keys(people).map(function(id) { return { id: id, name: pName(people[id]) }; });
+        list.sort(function(a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+        var q = memberSearch.toLowerCase();
+        var inList = list.filter(function(p) { return attMap[p.id]; });
+        var outList = list.filter(function(p) { return !attMap[p.id] && (!q || p.name.toLowerCase().indexOf(q) > -1); });
+        var html = '<div class="count"><strong>' + inList.length + '</strong> checked in of ' + list.length + ' in the group</div>';
+        html += '<input id="memberSearch" class="search" placeholder="Search players to check in..." value="' + esc(memberSearch) + '" oninput="onMemberSearch(this.value)" />';
+        html += '<h4>Not checked in (' + outList.length + ')</h4><div class="plist">';
+        html += outList.length ? outList.map(function(p) {
+          return '<div class="prow"><span>' + esc(p.name) + '</span><button class="save-btn sm" onclick="checkIn(\'' + p.id + '\')">Check in</button></div>';
+        }).join('') : '<p class="hint">Nobody left to check in.</p>';
+        html += '</div><h4>Checked in (' + inList.length + ')</h4><div class="plist">';
+        html += inList.length ? inList.map(function(p) {
+          var a = attMap[p.id];
+          return '<div class="prow in"><span>' + esc(p.name) + '</span><span class="att"><label>Attitude</label><input type="text" inputmode="numeric" value="' + a.attitude_points + '" onchange="saveAttitude(\'' + p.id + '\', this.value)" /><button class="cancel-btn sm" onclick="undoCheckIn(\'' + p.id + '\')">Undo</button></span></div>';
+        }).join('') : '<p class="hint">Nobody checked in yet.</p>';
+        html += '</div>';
+        $('checkinBox').innerHTML = html;
+        var el = $('memberSearch');
+        if (el && memberSearch) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      }
+
+      function onMemberSearch(v) { memberSearch = v; renderCheckin(); }
+
+      async function checkIn(playerId) {
+        var r = await sbClient.from('academy_live_attendees').insert([{ session_id: currentSession.id, player_id: playerId, attitude_points: cfg.attitude_default != null ? cfg.attitude_default : 2 }]);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        refreshSession();
+      }
+
+      async function undoCheckIn(playerId) {
+        if (boardPlayerCache.some(function(b) { return b.player_id === playerId; })) {
+          if (!confirm('This player is assigned to a board. Remove them from it and undo check-in?')) { return; }
+          await sbClient.from('academy_live_board_players').delete().eq('session_id', currentSession.id).eq('player_id', playerId);
+        }
+        var r = await sbClient.from('academy_live_attendees').delete().eq('session_id', currentSession.id).eq('player_id', playerId);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        refreshSession();
+      }
+
+      async function saveAttitude(playerId, value) {
+        var v = parseInt(value, 10);
+        if (isNaN(v)) { return; }
+        var r = await sbClient.from('academy_live_attendees').update({ attitude_points: v }).eq('session_id', currentSession.id).eq('player_id', playerId);
+        if (r.error) { alert('Error: ' + r.error.message); }
+      }
+
+      function renderBoards() {
+        if (!boardCache.length) { $('boardsBox').innerHTML = '<p class="hint">No boards.</p>'; return; }
+        $('boardsBox').innerHTML = '<div class="board-grid">' + boardCache.map(function(b) {
+          var players = boardPlayerCache.filter(function(bp) { return bp.board_number === b.board_number; });
+          var pl = players.length ? players.map(function(bp) { return '<div class="bp">' + esc(pName(bp.profiles)) + (bp.drills_done ? ' ✓' : '') + '</div>'; }).join('') : '<div class="hint">Empty</div>';
+          return '<div class="board st-b-' + b.status + '"><div class="board-top"><strong>Board ' + b.board_number + '</strong><span class="badge st-b-' + b.status + '">' + b.status + '</span></div>' + pl + '</div>';
+        }).join('') + '</div>';
+      }
+
+      var MAX_EXTRA_DEFAULT = 2;
+      var RECENT_DAYS = 21;
+      function pairKey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+      function daysBetween(d1, d2) { return Math.round((new Date(d1 + 'T00:00:00') - new Date(d2 + 'T00:00:00')) / 86400000); }
+      function shuffle(arr) {
+        for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+        return arr;
+      }
+      function generateFixtures(o) {
+        var P = o.players.slice();
+        if (P.length < 2) { return { error: 'Need at least 2 players checked in.' }; }
+        var sched = {};
+        P.forEach(function(p) { sched[p] = 0; });
+        var pairTonight = {};
+        (o.tonight || []).forEach(function(m) {
+          if (sched[m.p1] != null) { sched[m.p1]++; }
+          if (sched[m.p2] != null) { sched[m.p2]++; }
+          var k = pairKey(m.p1, m.p2);
+          pairTonight[k] = (pairTonight[k] || 0) + 1;
+        });
+        var lastPlayed = {};
+        (o.history || []).forEach(function(h) {
+          var k = pairKey(h.p1, h.p2);
+          if (!lastPlayed[k] || h.date > lastPlayed[k]) { lastPlayed[k] = h.date; }
+        });
+        function total(p) { return (o.season[p] || 0) + sched[p]; }
+        var maxTotal = Math.max.apply(null, P.map(total));
+        var extra = {};
+        var need = {};
+        P.forEach(function(p) {
+          extra[p] = Math.max(0, Math.min(o.maxExtra, maxTotal - total(p)));
+          need[p] = o.K + extra[p];
+        });
+        function penalty(p, q) {
+          var k = pairKey(p, q);
+          var pen = (pairTonight[k] || 0) * 1000;
+          var last = lastPlayed[k];
+          if (last) {
+            var ago = daysBetween(o.sessionDate, last);
+            if (ago <= RECENT_DAYS) { pen += 500; }
+            else if (!(extra[p] > 0 && extra[q] > 0)) { pen += 200; }
+          }
+          return pen;
+        }
+        function noteFor(p, q) {
+          var k = pairKey(p, q);
+          var notes = [];
+          if (pairTonight[k]) { notes.push('played tonight already'); }
+          var last = lastPlayed[k];
+          if (last) {
+            var ago = daysBetween(o.sessionDate, last);
+            notes.push('last played ' + (ago <= 0 ? 'earlier' : Math.max(1, Math.round(ago / 7)) + ' week(s) ago'));
+          }
+          return notes.join(', ');
+        }
+        var fixtures = [];
+        var score = 0;
+        var round = o.startRound || 0;
+        var guard = 0;
+        while (P.some(function(p) { return need[p] > 0; }) && guard++ < 300) {
+          round++;
+          var pool = shuffle(P.filter(function(p) { return need[p] > 0; }));
+          pool.sort(function(a, b) { return need[b] - need[a]; });
+          var used = {};
+          var made = 0;
+          pool.forEach(function(p) {
+            if (used[p]) { return; }
+            var best = null;
+            var bestPen = Infinity;
+            pool.forEach(function(q) {
+              if (q === p || used[q]) { return; }
+              var pn = penalty(p, q) + Math.random() * 9;
+              if (pn < bestPen) { bestPen = pn; best = q; }
+            });
+            if (!best) { return; }
+            addFixture(p, best, round);
+            used[p] = true; used[best] = true;
+            need[p]--; need[best]--;
+            made++;
+          });
+          if (!made) {
+            var lone = pool[0];
+            var partner = null;
+            var bp = Infinity;
+            P.forEach(function(q) {
+              if (q === lone) { return; }
+              var pn = penalty(lone, q) + sched[q] * 3 + Math.random() * 9;
+              if (pn < bp) { bp = pn; partner = q; }
+            });
+            if (!partner) { break; }
+            addFixture(lone, partner, round);
+            need[lone]--;
+          }
+        }
+        function addFixture(p, q, r) {
+          score += penalty(p, q);
+          var note = noteFor(p, q);
+          var flip = Math.random() < 0.5;
+          fixtures.push({ p1: flip ? p : q, p2: flip ? q : p, round: r, note: note });
+          var k = pairKey(p, q);
+          pairTonight[k] = (pairTonight[k] || 0) + 1;
+          sched[p]++; sched[q]++;
+        }
+        var stats = P.map(function(p) { return { id: p, tonight: sched[p], season: o.season[p] || 0, extra: extra[p] }; });
+        var counts = stats.map(function(x) { return x.tonight; });
+        score += (Math.max.apply(null, counts) - Math.min.apply(null, counts)) * 20;
+        return { fixtures: fixtures, stats: stats, score: score };
+      }
+      function generateBest(o, tries) {
+        var best = null;
+        for (var i = 0; i < (tries || 200); i++) {
+          var r = generateFixtures(o);
+          if (r.error) { return r; }
+          if (!best || r.score < best.score) { best = r; }
+          if (best.score < 10) { break; }
+        }
+        return best;
+      }
+
+      function nameOf(id) {
+        var a = attendeeCache.filter(function(x) { return x.player_id === id; })[0];
+        if (a) { return pName(a.profiles); }
+        var m = memberCache.filter(function(x) { return x.player_id === id; })[0];
+        return m ? pName(m.profiles) : 'Unknown';
+      }
+
+      function renderFixtures() {
+        var box = $('fixturesBox');
+        if (!box) { return; }
+        var live = matchCache.filter(function(m) { return m.status === 'live'; });
+        var queued = matchCache.filter(function(m) { return m.status === 'queued'; });
+        var done = matchCache.filter(function(m) { return m.status === 'completed'; });
+        var hasAny = matchCache.length > 0;
+        var html = '<div class="row"><div><label>Matches per player</label><input id="fxK" type="text" inputmode="numeric" value="' + (box.getAttribute('data-k') || 3) + '" /></div>' +
+          '<div><label>Max catch-up extras</label><input id="fxExtra" type="text" inputmode="numeric" value="' + (box.getAttribute('data-x') || MAX_EXTRA_DEFAULT) + '" /></div></div>' +
+          '<button class="save-btn" onclick="previewFixtures()">' + (hasAny ? 'Add more matches' : 'Generate fixtures') + '</button>' +
+          '<div class="hint" style="margin-top:8px;">Boards start taking fixtures once their players have finished the drills (set the stage to Matches to open it to every board). Each match gets a free checked-in player as marker.</div>' +
+          '<div id="previewBox">' + previewHtml() + '</div>';
+        html += '<h4>Playing now (' + live.length + ')</h4>' + (live.length ? live.map(function(m) {
+          return '<div class="prow in"><span>Board ' + m.board_number + ': ' + esc(nameOf(m.player1_id)) + ' v ' + esc(nameOf(m.player2_id)) + (m.marker_id ? ' <span class="hint">(marker: ' + esc(nameOf(m.marker_id)) + ')</span>' : '') + '</span><strong>' + m.p1_legs + ' - ' + m.p2_legs + '</strong></div>';
+        }).join('') : '<p class="hint">Nothing on a board yet.</p>');
+        html += '<h4>Queue (' + queued.length + ')</h4>' + (queued.length ? '<div class="plist">' + queued.map(function(m) {
+          return '<div class="prow"><span>R' + m.round + ' · ' + esc(nameOf(m.player1_id)) + ' v ' + esc(nameOf(m.player2_id)) + '</span><button class="cancel-btn sm" onclick="deleteFixture(' + m.id + ')">Remove</button></div>';
+        }).join('') + '</div>' : '<p class="hint">Queue is empty.</p>');
+        html += '<h4>Finished (' + done.length + ')</h4>' + (done.length ? '<div class="plist">' + done.map(function(m) {
+          return '<div class="prow"><span>' + esc(nameOf(m.player1_id)) + ' v ' + esc(nameOf(m.player2_id)) + '</span><strong>' + m.p1_legs + ' - ' + m.p2_legs + '</strong></div>';
+        }).join('') + '</div>' : '<p class="hint">No finished matches yet.</p>');
+        var k = $('fxK'); var x = $('fxExtra');
+        if (k) { box.setAttribute('data-k', k.value); }
+        if (x) { box.setAttribute('data-x', x.value); }
+        box.innerHTML = html;
+      }
+
+      function previewHtml() {
+        if (!previewData) { return ''; }
+        var p = previewData;
+        var rounds = {};
+        p.fixtures.forEach(function(f) { (rounds[f.round] = rounds[f.round] || []).push(f); });
+        var h = '<div class="preview"><h4>Preview: ' + p.fixtures.length + ' matches</h4>';
+        Object.keys(rounds).sort(function(a, b) { return a - b; }).forEach(function(r) {
+          h += '<div class="rd">Round ' + r + '</div>' + rounds[r].map(function(f) {
+            return '<div class="prow"><span>' + esc(nameOf(f.p1)) + ' v ' + esc(nameOf(f.p2)) + '</span>' + (f.note ? '<span class="chip warn">' + esc(f.note) + '</span>' : '') + '</div>';
+          }).join('');
+        });
+        h += '<h4>Matches per player</h4><div class="stats">' + p.stats.slice().sort(function(a, b) { return nameOf(a.id).toLowerCase() < nameOf(b.id).toLowerCase() ? -1 : 1; }).map(function(st) {
+          return '<div class="stat"><span>' + esc(nameOf(st.id)) + '</span><span>' + st.tonight + (st.extra ? ' <em>(+' + st.extra + ' catch-up)</em>' : '') + '</span></div>';
+        }).join('') + '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="save-btn" onclick="saveFixtures()">Save these fixtures</button><button class="cancel-btn" style="margin-top:14px;" onclick="previewFixtures()">Regenerate</button><button class="cancel-btn" style="margin-top:14px;" onclick="discardPreview()">Discard</button></div></div>';
+        return h;
+      }
+
+      async function loadHistory() {
+        var sr = await sbClient.from('academy_live_sessions').select('id, session_date').eq('academy_league_id', currentSession.academy_league_id).neq('id', currentSession.id);
+        var sessions = sr.data || [];
+        var dateBySession = {};
+        sessions.forEach(function(x) { dateBySession[x.id] = x.session_date; });
+        var ids = sessions.map(function(x) { return x.id; });
+        var season = {};
+        var history = [];
+        if (ids.length) {
+          var mr = await sbClient.from('academy_live_matches').select('session_id, player1_id, player2_id').in('session_id', ids).eq('status', 'completed');
+          (mr.data || []).forEach(function(m) {
+            season[m.player1_id] = (season[m.player1_id] || 0) + 1;
+            season[m.player2_id] = (season[m.player2_id] || 0) + 1;
+            history.push({ p1: m.player1_id, p2: m.player2_id, date: dateBySession[m.session_id] });
+          });
+        }
+        return { season: season, history: history };
+      }
+
+      async function previewFixtures() {
+        var K = parseInt($('fxK').value, 10);
+        var extra = parseInt($('fxExtra').value, 10);
+        if (!(K >= 1)) { alert('Matches per player must be at least 1.'); return; }
+        if (isNaN(extra) || extra < 0) { extra = 0; }
+        var players = attendeeCache.map(function(a) { return a.player_id; });
+        var hist = await loadHistory();
+        var tonight = matchCache.filter(function(m) { return m.status !== 'cancelled'; }).map(function(m) { return { p1: m.player1_id, p2: m.player2_id }; });
+        var startRound = matchCache.length ? Math.max.apply(null, matchCache.map(function(m) { return m.round; })) : 0;
+        var res = generateBest({ players: players, season: hist.season, history: hist.history, tonight: tonight, sessionDate: currentSession.session_date, K: K, maxExtra: extra, startRound: startRound }, 200);
+        if (res.error) { alert(res.error); return; }
+        previewData = res;
+        var box = $('fixturesBox');
+        box.setAttribute('data-k', String(K)); box.setAttribute('data-x', String(extra));
+        $('previewBox').innerHTML = previewHtml();
+      }
+
+      function discardPreview() { previewData = null; $('previewBox').innerHTML = ''; }
+
+      async function saveFixtures() {
+        if (!previewData || !previewData.fixtures.length) { return; }
+        var s = currentSession;
+        var rows = previewData.fixtures.map(function(f) {
+          return { session_id: s.id, round: f.round, player1_id: f.p1, player2_id: f.p2, legs_to_win: s.legs_to_win, start_score: s.start_score, status: 'queued' };
+        });
+        var r = await sbClient.from('academy_live_matches').insert(rows);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        previewData = null;
+        refreshSession();
+      }
+
+      async function deleteFixture(id) {
+        if (!confirm('Remove this fixture from the queue?')) { return; }
+        var r = await sbClient.from('academy_live_matches').delete().eq('id', id).eq('status', 'queued');
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        refreshSession();
+      }
+
+      var PUB_COLS = [['attendance', 'Attend'], ['attitude', 'Attitude'], ['match_win', 'Wins'], ['break_throw', 'Breaks'], ['over_100_checkout', '100+ out'], ['score_171_plus', '171+'], ['bonus_points', 'Drill bonus']];
+
+      function renderPublish() {
+        var box = $('publishBox');
+        if (!box) { return; }
+        var s = currentSession;
+        if (s.status === 'published') { pubRows = null; box.innerHTML = '<p class="hint">This session has been published to the academy session table.</p>'; return; }
+        if (pubRows) { return; }
+        var open = matchCache.filter(function(m) { return m.status === 'live' || m.status === 'queued'; }).length;
+        box.innerHTML = '<p class="hint">When the night is over, prepare the points, check or change them, then publish. Nothing is written to the academy session table until you press Publish.</p>' +
+          (open ? '<p class="hint" style="color:#f2b8b2;">' + open + ' match(es) are still queued or being played and will not count.</p>' : '') +
+          '<button class="save-btn" onclick="preparePublish()">Prepare results</button>';
+      }
+
+      async function preparePublish() {
+        var s = currentSession;
+        var prev = await sbClient.from('academy_live_sessions').select('id').eq('academy_league_id', s.academy_league_id).neq('id', s.id);
+        var prevIds = (prev.data || []).map(function(x) { return x.id; });
+        var tonight = await sbClient.from('academy_live_drill_results').select('player_id, drill_id, total_score').eq('session_id', s.id);
+        var past = prevIds.length ? await sbClient.from('academy_live_drill_results').select('player_id, drill_id, total_score').in('session_id', prevIds) : { data: [] };
+        if (tonight.error || past.error) { alert('Error loading drill scores.'); return; }
+        var bonus = {}; var notes = {};
+        var add = function(pid, pts, note) { bonus[pid] = (bonus[pid] || 0) + pts; (notes[pid] = notes[pid] || []).push(note); };
+        var drillIds = {};
+        (tonight.data || []).forEach(function(r) { drillIds[r.drill_id] = true; });
+        Object.keys(drillIds).forEach(function(did) {
+          var tRows = tonight.data.filter(function(r) { return String(r.drill_id) === did; });
+          var pRows = (past.data || []).filter(function(r) { return String(r.drill_id) === did; });
+          var dn = (drillsList.filter(function(d) { return String(d.id) === did; })[0] || {}).title || 'Drill';
+          if (!pRows.length) {
+            var top = Math.max.apply(null, tRows.map(function(r) { return Number(r.total_score); }));
+            if (top > 0) { tRows.forEach(function(r) { if (Number(r.total_score) === top) { add(r.player_id, cfg.drill_first_best || 0, dn + ' best on the night'); } }); }
+            return;
+          }
+          var record = Math.max.apply(null, pRows.map(function(r) { return Number(r.total_score); }));
+          tRows.forEach(function(r) {
+            var total = Number(r.total_score);
+            var mine = pRows.filter(function(x) { return x.player_id === r.player_id; }).map(function(x) { return Number(x.total_score); });
+            var best = mine.length ? Math.max.apply(null, mine) : null;
+            if (total > record) { add(r.player_id, cfg.drill_beat_group || 0, dn + ' group record'); }
+            else if (best != null && total > best) { add(r.player_id, cfg.drill_beat_own || 0, dn + ' personal best'); }
+          });
+        });
+        var done = matchCache.filter(function(m) { return m.status === 'completed'; });
+        pubRows = attendeeCache.map(function(a) {
+          var wins = 0, breaks = 0, c100 = 0, c171 = 0;
+          done.forEach(function(m) {
+            var st = null;
+            if (m.player1_id === a.player_id) { st = m.p1_stats; } else if (m.player2_id === a.player_id) { st = m.p2_stats; } else { return; }
+            if (m.winner_id === a.player_id) { wins++; }
+            if (st) { breaks += st.breaks_of_throw || 0; c100 += st.checkouts_100_plus || 0; c171 += st.count_171_plus || 0; }
+          });
+          return {
+            player_id: a.player_id, name: pName(a.profiles), notes: notes[a.player_id] || [],
+            attendance: cfg.attendance != null ? cfg.attendance : 1, attitude: a.attitude_points || 0,
+            match_win: wins * (cfg.match_win != null ? cfg.match_win : 3), break_throw: breaks * (cfg.break_throw != null ? cfg.break_throw : 1),
+            over_100_checkout: c100 * (cfg.over_100_checkout != null ? cfg.over_100_checkout : 1), score_171_plus: c171 * (cfg.score_171 != null ? cfg.score_171 : 1),
+            bonus_points: bonus[a.player_id] || 0
+          };
+        });
+        pubRows.sort(function(a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+        drawPublish();
+      }
+
+      function pubTotal(r) { return PUB_COLS.reduce(function(t, c) { return t + (Number(r[c[0]]) || 0); }, 0); }
+
+      function drawPublish() {
+        var box = $('publishBox');
+        var head = '<tr><th>Player</th>' + PUB_COLS.map(function(c) { return '<th>' + c[1] + '</th>'; }).join('') + '<th>Total</th></tr>';
+        var body = pubRows.map(function(r, i) {
+          return '<tr><td>' + esc(r.name) + (r.notes.length ? '<div class="hint">' + esc(r.notes.join(', ')) + '</div>' : '') + '</td>' +
+            PUB_COLS.map(function(c) { return '<td><input class="pub-in" type="text" inputmode="numeric" value="' + r[c[0]] + '" oninput="pubEdit(' + i + ',\'' + c[0] + '\',this.value)" /></td>'; }).join('') +
+            '<td><strong id="pubTot' + i + '">' + pubTotal(r) + '</strong></td></tr>';
+        }).join('');
+        box.innerHTML = '<div class="pub-wrap"><table class="pubtab">' + head + body + '</table></div>' +
+          '<p class="hint">Edit any number if needed. Players who checked in but did not play still get attendance and attitude. Nine-dart challenge is saved as 0.</p>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="save-btn" onclick="publishNow()">Publish to academy session table</button><button class="cancel-btn" style="margin-top:14px;" onclick="pubRows=null;renderPublish();">Cancel</button></div>';
+      }
+
+      function pubEdit(i, key, val) {
+        pubRows[i][key] = parseInt(val, 10) || 0;
+        var e = $('pubTot' + i); if (e) { e.textContent = pubTotal(pubRows[i]); }
+      }
+
+      async function publishNow() {
+        var s = currentSession;
+        if (!pubRows || !pubRows.length) { alert('Nothing to publish.'); return; }
+        var ex = await sbClient.from('academy_sessions').select('id', { count: 'exact', head: true }).eq('academy_league_id', s.academy_league_id).eq('session_date', s.session_date);
+        var existing = ex.count || 0;
+        var msg = 'Publish ' + pubRows.length + ' rows to the academy session table for ' + groupName(s.academy_league_id) + ' on ' + fmtDate(s.session_date) + '?\n\nThis adds real points to the table.';
+        if (existing) { msg += '\n\nWARNING: ' + existing + ' rows already exist for this group on this date.'; }
+        if (!confirm(msg)) { return; }
+        var rows = pubRows.map(function(r) {
+          return { player_id: r.player_id, academy_league_id: s.academy_league_id, session_date: s.session_date,
+            attendance: r.attendance, attitude: r.attitude, match_win: r.match_win, break_throw: r.break_throw, nine_dart_challenge: 0,
+            over_100_checkout: r.over_100_checkout, score_171_plus: r.score_171_plus, bonus_points: r.bonus_points };
+        });
+        var ins = await sbClient.from('academy_sessions').insert(rows);
+        if (ins.error) { alert('Nothing was published. Error: ' + ins.error.message); return; }
+        var up = await sbClient.from('academy_live_sessions').update({ status: 'published' }).eq('id', s.id);
+        if (up.error) { alert('Published, but could not mark the session as published: ' + up.error.message); }
+        pubRows = null;
+        alert('Published.');
+        refreshSession();
+      }
+
+      document.getElementById('signOutBtn').addEventListener('click', function () { PDA.signOut(); });
+      initPage();
+    </script>
+  </body>
+</html>
