@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pinnacle Darts Academy</title>
+  <meta name="description" content="Pinnacle Darts Academy: league tables, drills, leaderboards, live scores and news.">
+  <meta name="theme-color" content="#111213">
+  <link rel="stylesheet" href="academy.css">
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="academy.js"></script>
+</head>
+<body>
+
+  <!-- ===== Loading ===== -->
+  <div id="loadingView" class="signin-wrap" style="text-align:center;color:var(--muted);padding-top:80px;">Loading...</div>
+
+  <!-- ===== Signed out: sign-in page ===== -->
+  <div id="signinView" class="hidden">
+    <div class="signin-wrap">
+      <div class="signin-panel">
+        <!-- LOGO: replace this box with the new logo, e.g. <div class="logo-slot"><img src="logo.png" alt=""></div> -->
+        <div class="logo-slot" aria-hidden="true" style="margin-bottom:22px;">PDA</div>
+        <span class="kicker">Academy access</span>
+        <h1>Your academy night,<br><span>all in one place.</span></h1>
+        <p class="lead">Follow the scores, practise your drills and keep track of your progress.</p>
+
+        <div id="signinError" class="notice error hidden" role="alert"></div>
+
+        <form id="signinForm" novalidate>
+          <div class="field">
+            <label for="email">Email address</label>
+            <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="Your email address" required>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="password" autocomplete="current-password" required>
+          </div>
+          <button class="btn-gold" id="signinBtn" type="submit">Sign in</button>
+        </form>
+
+        <details class="forgot">
+          <summary>Forgot password or first time signing in?</summary>
+          <div class="inner">
+            <p>Enter your email address and we'll send you a link to set a new password.</p>
+            <div id="resetMsg" class="notice hidden" role="status"></div>
+            <div class="field">
+              <label for="resetEmail">Email address</label>
+              <input id="resetEmail" type="email" autocomplete="email" inputmode="email" placeholder="Your email address">
+            </div>
+            <button class="btn-gold" id="resetBtn" type="button">Send me a link</button>
+          </div>
+        </details>
+
+        <hr class="divider">
+
+        <div class="device">
+          <h2>Scoring tablet or phone?</h2>
+          <a class="btn-gold" href="connect.html">Connect this device</a>
+          <p>No player password needed. An administrator gives you a pairing code.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Signed in but not allowed ===== -->
+  <div id="blockedView" class="hidden">
+    <div class="signin-wrap">
+      <div class="signin-panel state-card">
+        <div class="logo-slot" aria-hidden="true" style="margin-bottom:22px;">PDA</div>
+        <h1 id="blockedTitle">Access needed</h1>
+        <p class="lead" id="blockedText"></p>
+        <button class="btn-gold" id="blockedSignOut" type="button">Sign out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Signed in: home ===== -->
+  <div id="homeView" class="hidden">
+    <div class="wrap">
+      <header>
+        <div class="top-row">
+          <a class="brand" href="index.html" aria-label="Pinnacle Darts Academy home">
+            <!-- LOGO: replace this box with the new logo -->
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts Academy</div>
+              <div class="brand-tag">Train &middot; Compete &middot; Improve</div>
+            </div>
+          </a>
+          <div class="who">
+            <span>Hi, <strong id="whoName"></strong></span>
+            <button class="btn-ghost" id="homeSignOut" type="button">Sign out</button>
+          </div>
+        </div>
+      </header>
+
+      <section class="hero">
+        <span class="kicker">Welcome</span>
+        <h1>Your academy night,<br><span>all in one place.</span></h1>
+        <p>Follow the scores, practise your drills and keep track of your progress.</p>
+      </section>
+    </div>
+
+    <main>
+      <div class="wrap">
+        <nav class="tiles" aria-label="Academy sections">
+
+          <a class="tile" href="league-tables.html">
+            <span class="arrow" aria-hidden="true">&rarr;</span>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></div>
+            <div><h2>League Tables</h2><p>See where everyone stands.</p></div>
+          </a>
+
+          <a class="tile" href="drills.html">
+            <span class="arrow" aria-hidden="true">&rarr;</span>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.8"/></svg></div>
+            <div><h2>Drills</h2><p>Practise routines and track your scores.</p></div>
+          </a>
+
+          <a class="tile" href="leaderboards.html">
+            <span class="arrow" aria-hidden="true">&rarr;</span>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V13h4v7M10 20V5h4v15M16 20v-9h4v9M3 20h18"/></svg></div>
+            <div><h2>Leaderboards</h2><p>Top scores, averages and streaks.</p></div>
+          </a>
+
+          <a class="tile" href="spectate.html">
+            <span class="arrow" aria-hidden="true">&rarr;</span>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></div>
+            <div><h2>Spectator Mode</h2><p>Follow live scores from every board.</p></div>
+          </a>
+
+          <a class="tile" href="news.html">
+            <span class="arrow" aria-hidden="true">&rarr;</span>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2V4Z"/><path d="M18 9h1a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2M9 8h6M9 12h6M9 16h4"/></svg></div>
+            <div><h2>News</h2><p>Updates, results and announcements.</p></div>
+          </a>
+
+          <a class="tile" href="players.html">
+            <span class="arrow" aria-hidden="true">&rarr;</span>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg></div>
+            <div><h2>Players</h2><p>See who's in the Academy.</p></div>
+          </a>
+
+          <a class="tile tile-admin hidden" id="adminTile" href="admin.html">
+            <span class="arrow" aria-hidden="true">&rarr;</span>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.4 3 8 7.5 9.5 4.5-1.5 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="M9.5 12l2 2 3.5-4"/></svg></div>
+            <div><h2>Admin</h2><p>Sessions, boards and settings.</p></div>
+          </a>
+
+        </nav>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap">
+        <a href="terms.html">Terms &amp; Conditions</a>
+        <a href="privacy.html">Privacy</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function show(id) {
+      ['loadingView', 'signinView', 'blockedView', 'homeView'].forEach(function (v) {
+        document.getElementById(v).classList.toggle('hidden', v !== id);
+      });
+    }
+    function showNotice(el, text, kind) {
+      el.textContent = text;
+      el.className = 'notice ' + kind;
+    }
+
+    var blockedMessages = {
+      pending: ['Waiting for approval', 'Your request to join the Academy is waiting for an administrator to approve it. Please check back soon.'],
+      denied: ['Access not approved', 'This account has not been approved for the Academy. If you think this is a mistake, please speak to an administrator.'],
+      no_access: ['Academy access needed', 'This account does not have Academy access yet. Please ask an administrator to add you.']
+    };
+
+    async function start() {
+      var access = await PDA.getAccessState();
+      if (access.state === 'ok') {
+        document.getElementById('whoName').textContent = PDA.displayName(access.profile.full_name, access.profile.username);
+        if (access.isAdmin) { document.getElementById('adminTile').classList.remove('hidden'); }
+        show('homeView');
+      } else if (access.state === 'signed_out') {
+        show('signinView');
+      } else {
+        var msg = blockedMessages[access.state] || blockedMessages.no_access;
+        document.getElementById('blockedTitle').textContent = msg[0];
+        document.getElementById('blockedText').textContent = msg[1];
+        show('blockedView');
+      }
+    }
+
+    document.getElementById('signinForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var errorBox = document.getElementById('signinError');
+      var btn = document.getElementById('signinBtn');
+      var email = document.getElementById('email').value.trim();
+      var password = document.getElementById('password').value;
+      errorBox.className = 'notice error hidden';
+      if (!email || !password) { showNotice(errorBox, 'Please enter your email address and password.', 'error'); return; }
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      var result = await sbClient.auth.signInWithPassword({ email: email, password: password });
+      if (result.error) {
+        var text = 'That email and password did not match. Please try again.';
+        if (/not confirmed/i.test(result.error.message)) { text = 'Please confirm your email address first. Check your inbox for the link we sent.'; }
+        showNotice(errorBox, text, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+        return;
+      }
+      btn.textContent = 'Signing in...';
+      await start();
+      btn.disabled = false;
+      btn.textContent = 'Sign in';
+      document.getElementById('password').value = '';
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', async function () {
+      var box = document.getElementById('resetMsg');
+      var btn = document.getElementById('resetBtn');
+      var email = document.getElementById('resetEmail').value.trim() || document.getElementById('email').value.trim();
+      if (!email) { showNotice(box, 'Please enter your email address.', 'error'); return; }
+      btn.disabled = true;
+      var result = await sbClient.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/reset-password.html' });
+      btn.disabled = false;
+      if (result.error) { showNotice(box, 'Sorry, we could not send that email. Please try again in a minute.', 'error'); return; }
+      showNotice(box, 'If that email address has an account, a link is on its way. Check your inbox and junk folder.', 'ok');
+    });
+
+    document.getElementById('homeSignOut').addEventListener('click', function () { PDA.signOut(); });
+    document.getElementById('blockedSignOut').addEventListener('click', function () { PDA.signOut(); });
+
+    start();
+  </script>
+</body>
+</html>
