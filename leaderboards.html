@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leaderboards | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+      .tab { padding: 11px 20px; font: inherit; font-size: 15px; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+      .tab.active { color: #111213; background: var(--gold); border-color: var(--gold); font-weight: bold; }
+      .tab:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+      .picker { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px; }
+      .picker label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+      .picker select { width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; }
+      .picker select:focus { border-color: var(--gold); outline: none; }
+      .board { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 0; margin-bottom: 30px; }
+      .lrow { display: flex; align-items: center; gap: 14px; padding: 15px 20px; border-bottom: 1px solid #2a2b2e; }
+      .lrow:last-child { border-bottom: 0; }
+      .lrow .rank { width: 30px; font-weight: bold; color: var(--muted); text-align: center; flex-shrink: 0; }
+      .lrow:nth-child(-n+3) .rank { color: var(--gold); }
+      .lrow .nm { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .lrow .nm small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+      .lrow .sc { font-size: 20px; font-weight: bold; color: var(--gold); }
+      .lrow.me { background: var(--gold-soft); }
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="index.html">&larr; Back to home</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Leaderboards</span>
+        <h1>Who's on <span>top?</span></h1>
+      </section>
+
+      <div class="tabs">
+        <button class="tab active" id="tabDrills" type="button">Drills</button>
+        <button class="tab" id="tabPoints" type="button">Academy points</button>
+      </div>
+
+      <div id="paneDrills">
+        <div class="picker">
+          <label for="drillSelect">Select drill</label>
+          <select id="drillSelect"></select>
+        </div>
+        <div class="board" id="drillBoard"><p class="empty" style="padding:0 20px;">Select a drill to see the best scores.</p></div>
+      </div>
+
+      <div id="panePoints" class="hidden">
+        <div class="board" id="pointsBoard"><p class="empty" style="padding:0 20px;">Loading...</p></div>
+      </div>
+    </main>
+    <script>
+      var me = null, pointsLoaded = false;
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      async function namesFor(ids) {
+        var map = {};
+        if (!ids.length) { return map; }
+        var r = await sbClient.from('profiles').select('id, full_name, username').in('id', ids);
+        (r.data || []).forEach(function (p) { map[p.id] = PDA.displayName(p.full_name, p.username); });
+        return map;
+      }
+
+      function board(rows, emptyMsg) {
+        if (!rows.length) { return '<p class="empty" style="padding:0 20px;">' + emptyMsg + '</p>'; }
+        return rows.map(function (r, i) {
+          return '<div class="lrow' + (r.id === me ? ' me' : '') + '"><div class="rank">' + (i + 1) + '</div>' +
+            '<div class="nm">' + esc(r.name) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</div><div class="sc">' + esc(r.score) + '</div></div>';
+        }).join('');
+      }
+
+      /* ---------- drills ---------- */
+      async function loadDrillOptions() {
+        var r = await sbClient.from('drills').select('id, title').or('section.eq.academy,section.eq.both').order('title');
+        document.getElementById('drillSelect').innerHTML = '<option value="">-- Select a drill --</option>' +
+          (r.data || []).map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.title) + '</option>'; }).join('');
+      }
+
+      async function loadDrillBoard() {
+        var id = document.getElementById('drillSelect').value, box = document.getElementById('drillBoard');
+        if (!id) { box.innerHTML = '<p class="empty" style="padding:0 20px;">Select a drill to see the best scores.</p>'; return; }
+        box.innerHTML = '<p class="empty" style="padding:0 20px;">Loading...</p>';
+        var r = await sbClient.from('drill_attempts').select('player_id, total_score, attempt_date').eq('drill_id', id).order('total_score', { ascending: false }).limit(1000);
+        var best = {}, order = [];
+        (r.data || []).forEach(function (a) {
+          if (!best[a.player_id]) { best[a.player_id] = a; order.push(a.player_id); }
+        });
+        var top = order.slice(0, 25);
+        var names = await namesFor(top);
+        box.innerHTML = board(top.map(function (pid) {
+          var a = best[pid];
+          return { id: pid, name: names[pid] || 'Player', score: a.total_score,
+            sub: a.attempt_date ? new Date(a.attempt_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '' };
+        }), 'No attempts on this drill yet.');
+      }
+
+      /* ---------- academy points ---------- */
+      async function loadPoints() {
+        pointsLoaded = true;
+        var box = document.getElementById('pointsBoard');
+        var r = await sbClient.from('academy_sessions').select('*');
+        var totals = {};
+        (r.data || []).forEach(function (s) {
+          totals[s.player_id] = (totals[s.player_id] || 0) +
+            (s.attendance || 0) + (s.attitude || 0) + (s.match_win || 0) + (s.break_throw || 0) +
+            (s.nine_dart_challenge || 0) + (s.over_100_checkout || 0) + (s.score_171_plus || 0) + (s.bonus_points || 0);
+        });
+        var ids = Object.keys(totals).sort(function (a, b) { return totals[b] - totals[a]; }).slice(0, 25);
+        var names = await namesFor(ids);
+        box.innerHTML = board(ids.map(function (pid) { return { id: pid, name: names[pid] || 'Player', score: totals[pid] }; }), 'No points yet.');
+      }
+
+      /* ---------- wiring ---------- */
+      function showPane(name) {
+        document.getElementById('paneDrills').classList.toggle('hidden', name !== 'drills');
+        document.getElementById('panePoints').classList.toggle('hidden', name !== 'points');
+        document.getElementById('tabDrills').classList.toggle('active', name === 'drills');
+        document.getElementById('tabPoints').classList.toggle('active', name === 'points');
+        if (name === 'points' && !pointsLoaded) { loadPoints(); }
+      }
+      document.getElementById('tabDrills').addEventListener('click', function () { showPane('drills'); });
+      document.getElementById('tabPoints').addEventListener('click', function () { showPane('points'); });
+      document.getElementById('drillSelect').addEventListener('change', loadDrillBoard);
+      document.getElementById('signOutBtn').addEventListener('click', function () { PDA.signOut(); });
+
+      (async function () {
+        var access = await PDA.requireAccess();
+        if (!access) { return; }
+        me = access.session.user.id;
+        loadDrillOptions();
+      })();
+    </script>
+  </body>
+</html>
