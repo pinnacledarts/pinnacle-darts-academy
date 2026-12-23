@@ -74,7 +74,7 @@
         <h1>Meet the <span>squad.</span></h1>
       </section>
       <input class="search" id="search" type="search" placeholder="Search players..." autocomplete="off" aria-label="Search players">
-      <div class="plist" id="plist"><p class="empty">Loading players...</p></div>
+      <select class="search" id="plist" aria-label="View all players"><option value="">Loading players...</option></select>
       <div id="profile"></div>
     </main>
     <script>
@@ -94,9 +94,9 @@
       function renderList() {
         var q = document.getElementById('search').value.toLowerCase().trim();
         var shown = players.filter(function (p) { return !q || nameOf(p).toLowerCase().indexOf(q) > -1; });
-        document.getElementById('plist').innerHTML = shown.length ? shown.map(function (p) {
-          return '<button type="button" class="chip' + (current && current.id === p.id ? ' on' : '') + '" data-id="' + esc(p.id) + '">' + avatar(p) + esc(nameOf(p)) + '</button>';
-        }).join('') : '<p class="empty">No players found.</p>';
+        document.getElementById('plist').innerHTML = '<option value="">' + (shown.length ? 'View all players (' + shown.length + ')' : 'No players found') + '</option>' + shown.map(function (p) {
+          return '<option value="' + esc(p.id) + '"' + (current && current.id === p.id ? ' selected' : '') + '>' + esc(nameOf(p)) + '</option>';
+        }).join('');
       }
 
       /* ---------- profile ---------- */
@@ -228,9 +228,9 @@
       document.getElementById('profile').addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && e.target.id === 'editInput' && e.target.tagName === 'INPUT') { save(); }
       });
-      document.getElementById('plist').addEventListener('click', function (e) {
-        var c = e.target.closest('[data-id]'); if (!c) { return; }
-        var p = players.filter(function (x) { return x.id === c.getAttribute('data-id'); })[0];
+      document.getElementById('plist').addEventListener('change', function (e) {
+        var id = e.target.value; if (!id) { return; }
+        var p = players.filter(function (x) { return x.id === id; })[0];
         if (p) { showPlayer(p); document.getElementById('profile').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       });
       document.getElementById('search').addEventListener('input', renderList);
