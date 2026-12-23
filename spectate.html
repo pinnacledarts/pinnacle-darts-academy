@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spectator Mode | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      body { margin: 0; font-family: Arial, sans-serif; background: var(--bg); color: var(--cream); min-height: 100vh; }
+      #app { max-width: 900px; margin: 0 auto; padding: 14px 16px 50px; }
+      .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0 14px; }
+      .top h1 { font-size: 1.15em; margin: 0; color: var(--gold); }
+      .top .sub { color: var(--muted); font-size: 0.85em; margin-top: 3px; }
+      .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; margin-right: 6px; animation: blink 1.4s infinite; }
+      @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+      .back { background: var(--panel); border: 1px solid var(--border); color: var(--cream); border-radius: 12px; padding: 10px 14px; font-size: 0.95em; cursor: pointer; }
+      .home { display: inline-block; color: var(--muted); text-decoration: none; font-size: 0.9em; margin-bottom: 4px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+      .card { background: var(--panel); color: var(--cream); border-radius: 16px; padding: 14px 16px; text-align: left; border: 1px solid var(--gold); font-family: Arial, sans-serif; width: 100%; cursor: pointer; }
+      .card.idle { border-color: var(--border); color: var(--muted); cursor: default; }
+      .card .bn { display: flex; justify-content: space-between; align-items: center; font-weight: bold; margin-bottom: 8px; }
+      .tag { font-size: 0.7em; letter-spacing: 1px; text-transform: uppercase; padding: 3px 8px; border-radius: 20px; background: #2a2b2e; color: var(--muted); }
+      .tag.live { background: #4a1a1a; color: #ff7b7b; }
+      .tag.drill { background: #3a3220; color: var(--gold); }
+      .mrow { display: flex; justify-content: space-between; align-items: center; font-size: 1.05em; padding: 3px 0; }
+      .mrow .legs { font-weight: bold; font-size: 1.3em; color: var(--gold); }
+      .mrow .rem { color: var(--muted); font-size: 0.85em; margin-left: 8px; }
+      .small { color: var(--muted); font-size: 0.85em; margin-top: 6px; }
+      h2 { font-size: 0.8em; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); margin: 26px 0 10px; }
+      .res { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px; }
+      .res div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #2a2b2e; font-size: 0.95em; }
+      .res div:last-child { border-bottom: none; }
+      .pick { display: block; width: 100%; text-align: left; background: var(--panel); color: var(--cream); border: 1px solid var(--gold); border-radius: 14px; padding: 16px; margin-bottom: 10px; font-size: 1.05em; font-weight: bold; cursor: pointer; font-family: Arial, sans-serif; }
+      .pick span { display: block; color: var(--muted); font-weight: normal; font-size: 0.85em; margin-top: 3px; }
+      .msg { color: var(--muted); text-align: center; padding: 50px 10px; line-height: 1.6; }
+      .score-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .pcard { background: var(--panel); color: var(--cream); border: 3px solid var(--border); border-radius: 16px; padding: 12px; text-align: center; }
+      .pcard.on { border-color: var(--gold); background: #26231a; }
+      .pname { font-weight: bold; font-size: 1.1em; }
+      .plegs { color: var(--muted); font-size: 0.85em; }
+      .prem { font-size: 3.4em; font-weight: bold; line-height: 1.1; color: var(--gold); }
+      .psub { color: var(--muted); font-size: 0.8em; }
+      .throwing { font-size: 0.75em; color: var(--gold); font-weight: bold; letter-spacing: 1px; text-transform: uppercase; min-height: 1.2em; }
+      .visits { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px; }
+      .visits div { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #2a2b2e; font-size: 0.95em; }
+      .visits div:last-child { border-bottom: none; }
+      .visits .big { color: var(--gold); font-weight: bold; }
+      .cele { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; overflow: hidden; background: radial-gradient(circle, rgba(228, 190, 97, 0.35), rgba(0, 0, 0, 0.85)); animation: celeFade 3s ease forwards; }
+      .cele-score { font-size: clamp(90px, 30vw, 260px); font-weight: 900; color: #ffffff; line-height: 1; text-shadow: 0 0 40px #e4be61, 0 0 90px #e4be61; animation: celePop 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+      .cele-sub { font-size: 1.5em; letter-spacing: 3px; text-transform: uppercase; color: #e4be61; margin-top: 10px; animation: celeUp 0.6s 0.25s both; text-align: center; }
+      .cele-who { font-size: 1.3em; color: #ffffff; margin-top: 8px; animation: celeUp 0.6s 0.4s both; }
+      .conf { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation-name: confFall; animation-timing-function: linear; animation-fill-mode: forwards; }
+      @keyframes celeFade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+      @keyframes celePop { 0% { transform: scale(0.2) rotate(-8deg); opacity: 0; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+      @keyframes celeUp { 0% { transform: translateY(20px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+      @keyframes confFall { 0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) translateX(var(--dx)) rotate(var(--rot)); opacity: 1; } }
+    </style>
+  </head>
+  <body>
+    <div id="app"><div class="msg">Loading...</div></div>
+    <script>
+      // Set to true to show full names to spectators. By default only first name and surname initial are shown.
+      var SHOW_FULL_NAMES = false;
+      var sb = window.sbClient;
+
+      var groups = [];
+      var openSessions = [];
+      var sessionId = null;
+      var boards = [];
+      var boardPlayers = [];
+      var matches = [];
+      var legs = [];
+      var visits = [];
+      var names = {};
+      var view = 'list';
+      var selBoard = null;
+      var seen = {};
+      var seenMatch = {};
+      var lastHtml = '';
+      var busy = false;
+      var timer = null;
+      var debounce = null;
+
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function nm(id) {
+        var p = names[id];
+        if (!p) { return 'Player'; }
+        var full = (p.full_name || p.username || 'Player').trim();
+        if (SHOW_FULL_NAMES) { return full; }
+        var parts = full.split(/\s+/);
+        return parts.length > 1 ? parts[0] + ' ' + parts[parts.length - 1].charAt(0) + '.' : parts[0];
+      }
+      function groupName(id) { var g = groups.filter(function(x) { return x.id === id; })[0]; return g ? g.name : 'Academy'; }
+      function fmtDate(s) { return s ? new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''; }
+      function curSession() { return openSessions.filter(function(s) { return s.id === sessionId; })[0]; }
+
+      function legsOf(m) { return legs.filter(function(l) { return l.match_id === m.id; }).sort(function(a, b) { return a.leg_number - b.leg_number; }); }
+      function visitsOf(m) { return visits.filter(function(v) { return v.match_id === m.id; }); }
+      function other(m, id) { return id === m.player1_id ? m.player2_id : m.player1_id; }
+      function liveState(m) {
+        var ls = legsOf(m); var vs = visitsOf(m);
+        var cur = ls.length && !ls[ls.length - 1].winner_id ? ls[ls.length - 1] : null;
+        var rem = {}; rem[m.player1_id] = m.start_score; rem[m.player2_id] = m.start_score;
+        var turn = null;
+        if (cur) {
+          var lv = vs.filter(function(v) { return v.leg_id === cur.id; });
+          lv.forEach(function(v) { if (!v.is_bust) { rem[v.player_id] -= v.score; } });
+          turn = lv.length % 2 === 0 ? cur.starter_id : other(m, cur.starter_id);
+        }
+        var stats = {};
+        [m.player1_id, m.player2_id].forEach(function(pid) {
+          var mine = vs.filter(function(v) { return v.player_id === pid; });
+          var pts = 0, darts = 0;
+          mine.forEach(function(v) { pts += v.is_bust ? 0 : v.score; darts += v.darts_used; });
+          stats[pid] = { avg: darts ? pts / darts * 3 : 0, last: mine.length ? (mine[mine.length - 1].is_bust ? 'Bust' : mine[mine.length - 1].score) : '-' };
+        });
+        var w1 = ls.filter(function(l) { return l.winner_id === m.player1_id; }).length;
+        var w2 = ls.filter(function(l) { return l.winner_id === m.player2_id; }).length;
+        return { cur: cur, rem: rem, turn: turn, stats: stats, w1: w1, w2: w2, legNo: cur ? cur.leg_number : ls.length };
+      }
+
+      async function refresh() {
+        if (busy) { return; }
+        busy = true;
+        try {
+          var sr = await sb.from('academy_live_sessions').select('*').in('status', ['checkin', 'drills', 'matches']).order('id', { ascending: false });
+          var gr = await sb.from('academy_leagues').select('id, name');
+          openSessions = sr.data || []; groups = gr.data || [];
+          if (sessionId && !curSession()) { sessionId = null; view = 'list'; selBoard = null; }
+          if (!sessionId && openSessions.length === 1) { sessionId = openSessions[0].id; }
+          if (sessionId) {
+            var res = await Promise.all([
+              sb.from('academy_live_boards').select('*').eq('session_id', sessionId).order('board_number'),
+              sb.from('academy_live_board_players').select('*').eq('session_id', sessionId),
+              sb.from('academy_live_matches').select('*').eq('session_id', sessionId).order('id'),
+              sb.rpc('live_names', { p_session: sessionId })
+            ]);
+            boards = res[0].data || []; boardPlayers = res[1].data || []; matches = res[2].data || [];
+            (res[3].data || []).forEach(function(p) { names[p.id] = p; });
+            var liveIds = matches.filter(function(m) { return m.status === 'live'; }).map(function(m) { return m.id; });
+            if (liveIds.length) {
+              var r2 = await Promise.all([
+                sb.from('academy_live_legs').select('*').in('match_id', liveIds),
+                sb.from('academy_live_visits').select('*').in('match_id', liveIds).order('id')
+              ]);
+              legs = r2[0].data || []; visits = r2[1].data || [];
+            } else { legs = []; visits = []; }
+            checkCelebrate();
+          }
+        } catch (e) { console.error(e); }
+        busy = false;
+        render();
+      }
+
+      function checkCelebrate() {
+        var liveIds = {};
+        matches.forEach(function(m) { if (m.status === 'live') { liveIds[m.id] = true; } });
+        Object.keys(liveIds).forEach(function(id) {
+          var first = !seenMatch[id];
+          seenMatch[id] = true;
+          visits.filter(function(v) { return String(v.match_id) === id; }).forEach(function(v) {
+            if (seen[v.id]) { return; }
+            seen[v.id] = true;
+            if (first) { return; }
+            var m = matches.filter(function(x) { return x.id === v.match_id; })[0];
+            if (view === 'board' && m && m.board_number === selBoard && !v.is_bust && !v.is_checkout && v.score >= 171) { celebrate(v.score, nm(v.player_id)); }
+          });
+        });
+      }
+
+      function celebrate(score, who) {
+        var old = $('cele'); if (old) { old.remove(); }
+        var d = document.createElement('div'); d.id = 'cele'; d.className = 'cele';
+        var colours = ['#e4be61', '#f6f3eb', '#ffe27a', '#b8923a', '#ffffff', '#ff6b6b'];
+        var conf = '';
+        for (var i = 0; i < 70; i++) {
+          conf += '<i class="conf" style="left:' + (Math.random() * 100) + '%;background:' + colours[i % colours.length] + ';animation-delay:' + (Math.random() * 0.6) + 's;animation-duration:' + (1.6 + Math.random() * 1.4) + 's;--rot:' + Math.round(Math.random() * 720 - 360) + 'deg;--dx:' + Math.round(Math.random() * 160 - 80) + 'px"></i>';
+        }
+        d.innerHTML = conf + '<div class="cele-score">' + score + '</div><div class="cele-sub">' + (score === 180 ? 'One hundred and eighty!' : 'Massive score!') + '</div><div class="cele-who">' + esc(who) + '</div>';
+        document.body.appendChild(d);
+        setTimeout(function() { if (d.parentNode) { d.remove(); } }, 3000);
+      }
+
+      function pickSession(id) { sessionId = id; view = 'list'; selBoard = null; refresh(); }
+      function openBoard(n) { view = 'board'; selBoard = n; render(); window.scrollTo(0, 0); }
+      function backToList() { view = 'list'; selBoard = null; render(); }
+      function backToSessions() { sessionId = null; view = 'list'; selBoard = null; render(); }
+
+      function topHtml(title, sub, backFn, backLabel) {
+        return '<a class="home" href="index.html">&larr; Home</a><div class="top"><div><h1><span class="live-dot"></span>' + esc(title) + '</h1><div class="sub">' + esc(sub) + '</div></div>' + (backFn ? '<button class="back" onclick="' + backFn + '">' + backLabel + '</button>' : '') + '</div>';
+      }
+
+      function boardCard(b) {
+        var n = b.board_number;
+        var m = matches.filter(function(x) { return x.status === 'live' && x.board_number === n; })[0];
+        if (m) {
+          var st = liveState(m);
+          return '<button class="card" onclick="openBoard(' + n + ')"><div class="bn"><span>Board ' + n + '</span><span class="tag live">Live</span></div>' +
+            '<div class="mrow"><span>' + esc(nm(m.player1_id)) + '<span class="rem">' + st.rem[m.player1_id] + '</span></span><span class="legs">' + st.w1 + '</span></div>' +
+            '<div class="mrow"><span>' + esc(nm(m.player2_id)) + '<span class="rem">' + st.rem[m.player2_id] + '</span></span><span class="legs">' + st.w2 + '</span></div>' +
+            '<div class="small">Tap to watch · First to ' + m.legs_to_win + ' · ' + m.start_score + '</div></button>';
+        }
+        var bp = boardPlayers.filter(function(x) { return x.board_number === n; });
+        if (bp.length) {
+          return '<div class="card idle"><div class="bn"><span>Board ' + n + '</span><span class="tag drill">Drills</span></div><div class="small">' + bp.map(function(x) { return esc(nm(x.player_id)); }).join(', ') + '</div></div>';
+        }
+        return '<div class="card idle"><div class="bn"><span>Board ' + n + '</span><span class="tag">Free</span></div><div class="small">Waiting for the next match</div></div>';
+      }
+
+      function listHtml() {
+        var s = curSession();
+        var h = topHtml('Live scores', groupName(s.academy_league_id) + ' · ' + fmtDate(s.session_date), openSessions.length > 1 ? 'backToSessions()' : '', 'Sessions');
+        if (s.status === 'checkin') { h += '<div class="msg">Players are checking in. The boards will appear when the session starts.</div>'; return h; }
+        h += '<div class="grid">' + boards.map(boardCard).join('') + '</div>';
+        var done = matches.filter(function(m) { return m.status === 'completed'; }).sort(function(a, b) { return b.id - a.id; });
+        h += '<h2>Results (' + done.length + ')</h2>';
+        h += done.length ? '<div class="res">' + done.map(function(m) {
+          return '<div><span>' + esc(nm(m.player1_id)) + ' v ' + esc(nm(m.player2_id)) + '</span><strong>' + m.p1_legs + ' - ' + m.p2_legs + '</strong></div>';
+        }).join('') + '</div>' : '<div class="small">No finished matches yet.</div>';
+        return h;
+      }
+
+      function boardHtml() {
+        var s = curSession();
+        var m = matches.filter(function(x) { return x.status === 'live' && x.board_number === selBoard; })[0];
+        var h = topHtml('Board ' + selBoard, groupName(s.academy_league_id), 'backToList()', 'All boards');
+        if (!m) { return h + '<div class="msg">There is no match on this board right now.<br>It will appear here as soon as the next game starts.</div>'; }
+        var st = liveState(m);
+        var cards = [m.player1_id, m.player2_id].map(function(pid, i) {
+          var on = st.turn === pid;
+          return '<div class="pcard' + (on ? ' on' : '') + '"><div class="throwing">' + (on ? 'Throwing' : '') + '</div><div class="pname">' + esc(nm(pid)) + '</div><div class="plegs">Legs ' + (i === 0 ? st.w1 : st.w2) + '</div>' +
+            '<div class="prem">' + st.rem[pid] + '</div><div class="psub">Avg ' + st.stats[pid].avg.toFixed(1) + ' · Last ' + st.stats[pid].last + '</div></div>';
+        }).join('');
+        h += '<div class="small" style="text-align:center;margin:0 0 10px;">Round ' + m.round + ' · First to ' + m.legs_to_win + ' · ' + m.start_score + (st.legNo ? ' · Leg ' + st.legNo : '') + '</div>';
+        h += '<div class="score-wrap">' + cards + '</div>';
+        var vs = visitsOf(m).slice().reverse().slice(0, 8);
+        h += '<h2>Latest scores</h2>' + (vs.length ? '<div class="visits">' + vs.map(function(v) {
+          var big = !v.is_bust && v.score >= 100;
+          return '<div><span>' + esc(nm(v.player_id)) + '</span><span class="' + (big ? 'big' : '') + '">' + (v.is_bust ? 'Bust' : v.score) + (v.is_checkout ? ' · checkout' : '') + '</span></div>';
+        }).join('') + '</div>' : '<div class="small">Waiting for the first throw.</div>');
+        return h;
+      }
+
+      function render() {
+        var h;
+        if (!openSessions.length) { h = topHtml('Live scores', 'Pinnacle Darts Academy', '', '') + '<div class="msg">There is no live session right now.<br>Come back on session night to follow the games.</div>'; }
+        else if (!sessionId) {
+          h = topHtml('Live scores', 'Pinnacle Darts Academy', '', '') + '<h2>Choose a session</h2>' + openSessions.map(function(s) {
+            return '<button class="pick" onclick="pickSession(' + s.id + ')">' + esc(groupName(s.academy_league_id)) + '<span>' + fmtDate(s.session_date) + '</span></button>';
+          }).join('');
+        }
+        else if (view === 'board') { h = boardHtml(); }
+        else { h = listHtml(); }
+        if (h !== lastHtml) { $('app').innerHTML = h; lastHtml = h; }
+      }
+
+      (async function start() {
+        var access = await PDA.requireAccess();
+        if (!access) { return; }
+        refresh();
+        timer = setInterval(refresh, 4000);
+        try {
+          var onChange = function() { clearTimeout(debounce); debounce = setTimeout(refresh, 250); };
+          sb.channel('spectate')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'academy_live_visits' }, onChange)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'academy_live_matches' }, onChange)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'academy_live_legs' }, onChange)
+            .subscribe();
+        } catch (e) { console.error(e); }
+      })();
+    </script>
+  </body>
+</html>
