@@ -79,7 +79,7 @@
     </main>
     <script>
       var COLS = 'id, full_name, username, avatar_url, hometown, created_at, academy_highest_average, academy_won, academy_played, highest_checkout, darts_brand, dart_weight, walkout_song, favourite_player, about_me';
-      var me = null, isAdmin = false, players = [], current = null, editing = null, enquiryOpen = false, sponsorHtml = '';
+      var me = null, isAdmin = false, players = [], current = null, editing = null, enquiryOpen = false, sponsorHtml = '', divisionText = '';
 
       function esc(s) {
         return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -151,7 +151,7 @@
             '<div class="stat"><div class="l">Wins</div><div class="v">' + (p.academy_won || '-') + '</div></div>' +
             '<div class="stat"><div class="l">Matches</div><div class="v">' + (p.academy_played || '-') + '</div></div></div>' +
           '<div class="sec">About me</div>' + about +
-          '<div class="sec">Player details</div>' + DETAILS.map(function (d) { return fieldRow(p, d); }).join('') + hometownRow +
+          '<div class="sec">Player details</div><div class="row"><span class="k">Division</span><span class="val">' + (divisionText ? esc(divisionText) : '-') + '</span></div>' + DETAILS.map(function (d) { return fieldRow(p, d); }).join('') + hometownRow +
           '<div class="spons">' + sponsorHtml +
             '<button class="btn-ghost" type="button" data-act="enquire">Enquire about sponsoring ' + (me === p.id ? 'me' : esc(nameOf(p))) + '</button></div>' +
           (enquiryOpen ? enquiryForm() : '') +
@@ -167,8 +167,17 @@
           '<div class="edit-actions"><button class="save" type="button" data-act="send-enquiry">Send enquiry</button><button class="cancel" type="button" data-act="close-enquiry">Cancel</button></div></div>';
       }
 
+      async function loadDivision(p) {
+        var lp = await sbClient.from('academy_league_players').select('academy_league_id').eq('player_id', p.id);
+        var ids = (lp.data || []).map(function (x) { return x.academy_league_id; });
+        if (!ids.length) { return; }
+        var lg = await sbClient.from('academy_leagues').select('id, name').in('id', ids);
+        if (current !== p) { return; }
+        divisionText = (lg.data || []).map(function (g) { return g.name; }).join(', ');
+        renderProfile();
+      }
       async function showPlayer(p) {
-        current = p; editing = null; enquiryOpen = false; sponsorHtml = '';
+        current = p; editing = null; enquiryOpen = false; sponsorHtml = ''; divisionText = ''; loadDivision(p);
         renderList(); renderProfile();
         var r = await sbClient.from('player_sponsors').select('*').eq('player_id', p.id);
         if (current !== p) { return; }
@@ -242,7 +251,7 @@
         me = access.session.user.id; isAdmin = access.isAdmin;
         var r = await sbClient.from('profiles').select(COLS).or('access.eq.academy,access.eq.both').order('full_name', { ascending: true });
         if (r.error) { document.getElementById('plist').innerHTML = '<p class="empty">Error loading players.</p>'; return; }
-        players = r.data || [];
+        players = (r.data || []).filter(function (p) { return !/^bye$/i.test((p.full_name || '').trim()) && !/^bye$/i.test((p.username || '').trim()); });
         renderList();
         var own = players.filter(function (p) { return p.id === me; })[0];
         if (own || players.length) { showPlayer(own || players[0]); }
