@@ -54,9 +54,11 @@ body { background-color: var(--bg); color: var(--cream); }
 .legs-row select { background: var(--input); color: var(--cream); border: 1px solid var(--border); border-radius: 10px; }
 .sc-info { color: var(--muted); }
 .sc-p { color: var(--cream); background: var(--panel); border-color: var(--border); }
-.sc-p.active { border-color: #4dd88a; background: rgba(77, 216, 138, 0.1); }
-.sc-dot { color: #4dd88a; }
-.sc-legs, .sc-sub { color: var(--muted); }
+.sc-p.active { border-color: var(--gold); background: var(--gold-soft); }
+.sc-dot { color: var(--gold); }
+.cele { background: radial-gradient(circle, rgba(228, 190, 97, 0.35), rgba(0, 0, 0, 0.85)); }
+.cele-score { text-shadow: 0 0 40px #e4be61, 0 0 90px #e4be61; }
+.cele-sub { color: var(--gold); }.sc-legs, .sc-sub { color: var(--muted); }
 .sc-display { background: #0c0d0e; border: 1px solid var(--border); color: var(--cream); }
 .sc-msg { color: #f2b8b2; }
 .sc-q { background: #2a2b2e; color: var(--cream); }
