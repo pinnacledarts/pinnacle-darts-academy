@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Request access | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+  </head>
+  <body>
+    <div class="signin-wrap">
+      <div class="signin-panel">
+        <div class="logo-slot" aria-hidden="true" style="margin-bottom:22px;">PDA</div>
+
+        <div id="formView">
+          <span class="kicker">Academy access</span>
+          <h1>Request <span>access.</span></h1>
+          <p class="lead">Create your account. An administrator will check your request before you can see anything in the Academy.</p>
+          <div id="msg" class="notice error hidden" role="alert"></div>
+          <form id="form" novalidate>
+            <div class="field"><label for="fullName">Full name</label><input id="fullName" type="text" autocomplete="name" required></div>
+            <div class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" inputmode="email" required></div>
+            <div class="field"><label for="pw1">Password</label><input id="pw1" type="password" autocomplete="new-password" required></div>
+            <div class="field"><label for="pw2">Confirm password</label><input id="pw2" type="password" autocomplete="new-password" required></div>
+            <label class="agree"><input type="checkbox" id="agree"> <span>I agree to the <a class="link-gold" href="terms.html" target="_blank" rel="noopener">Terms &amp; Conditions</a></span></label>
+            <button class="btn-gold" id="submitBtn" type="submit">Create account</button>
+          </form>
+          <p class="foot-line">Already have an account? <a class="link-gold" href="index.html">Sign in</a></p>
+        </div>
+
+        <div id="doneView" class="hidden">
+          <h1>Check your <span>email.</span></h1>
+          <p class="lead">If this email address is new, we've sent you a confirmation link. Click it to confirm your account. An administrator will then approve your request.</p>
+          <p class="lead">Can't see it? Check your junk folder. If you already have an account, just <a class="link-gold" href="index.html">sign in</a>.</p>
+          <div id="resendMsg" class="notice ok hidden" role="status">Confirmation email sent again.</div>
+          <button class="btn-gold" id="resendBtn" type="button">Resend the email</button>
+        </div>
+      </div>
+    </div>
+    <style>
+      .agree { display: flex; align-items: flex-start; justify-content: center; gap: 10px; margin: 4px 0 18px; font-size: 14px; color: var(--muted); text-align: left; cursor: pointer; }
+      .agree input { width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; accent-color: #e4be61; }
+      .foot-line { margin: 20px 0 0; font-size: 14px; color: var(--muted); }
+    </style>
+    <script>
+      var registering = false, lastEmail = '';
+
+      function say(text) { var m = document.getElementById('msg'); m.textContent = text; m.classList.remove('hidden'); }
+      function makeUsername(fullName) {
+        var parts = fullName.toLowerCase().replace(/[^a-z\s]/g, '').trim().split(/\s+/);
+        var base = (parts[0] || 'player') + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '');
+        return base + String(Math.floor(1000 + Math.random() * 9000));
+      }
+      function redirectUrl() { return window.location.origin + '/index.html'; }
+
+      async function signUp(fullName, email, password) {
+        return sbClient.auth.signUp({
+          email: email, password: password,
+          options: {
+            emailRedirectTo: redirectUrl(),
+            data: { full_name: fullName, username: makeUsername(fullName), requested_access: 'academy' }
+          }
+        });
+      }
+
+      document.getElementById('form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (registering) { return; }
+        document.getElementById('msg').classList.add('hidden');
+        var fullName = document.getElementById('fullName').value.trim().replace(/\s+/g, ' ');
+        var email = document.getElementById('email').value.trim();
+        var pw = document.getElementById('pw1').value, pw2 = document.getElementById('pw2').value;
+        if (!fullName || fullName.indexOf(' ') < 0) { say('Please enter your first name and surname.'); return; }
+        if (!email || email.indexOf('@') < 0) { say('Please enter a valid email address.'); return; }
+        if (pw.length < 8) { say('Your password needs at least 8 characters.'); return; }
+        if (pw !== pw2) { say('The two passwords do not match.'); return; }
+        if (!document.getElementById('agree').checked) { say('Please agree to the Terms & Conditions to continue.'); return; }
+
+        registering = true;
+        var btn = document.getElementById('submitBtn'); btn.disabled = true; btn.textContent = 'Creating account...';
+        try {
+          var cleanName = fullName.toLowerCase().replace(/[,()]/g, '');
+          var block = await sbClient.from('blocked_registrations').select('value').or('value.eq.' + email.toLowerCase() + ',value.eq.' + cleanName);
+          if (block.data && block.data.length) { say("We're unable to complete this registration. Please contact us if you think this is a mistake."); return; }
+
+          var r = await signUp(fullName, email, pw);
+          if (r.error && /database error/i.test(r.error.message)) { r = await signUp(fullName, email, pw); } // username clash: try another
+          if (r.error) {
+            console.error(r.error);
+            say(/database error/i.test(r.error.message) ? 'Sorry, we could not create your account. Please try again, or contact us.' : r.error.message);
+            return;
+          }
+          lastEmail = email;
+          document.getElementById('formView').classList.add('hidden');
+          document.getElementById('doneView').classList.remove('hidden');
+        } catch (err) {
+          console.error(err);
+          say('Something went wrong. Please try again.');
+        } finally {
+          registering = false; btn.disabled = false; btn.textContent = 'Create account';
+        }
+      });
+
+      document.getElementById('resendBtn').addEventListener('click', async function () {
+        if (!lastEmail) { return; }
+        this.disabled = true;
+        await sbClient.auth.resend({ type: 'signup', email: lastEmail, options: { emailRedirectTo: redirectUrl() } });
+        this.disabled = false;
+        document.getElementById('resendMsg').classList.remove('hidden');
+      });
+    </script>
+  </body>
+</html>
