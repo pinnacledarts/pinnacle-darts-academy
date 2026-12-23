@@ -51,7 +51,8 @@
             </div>
             <button class="btn-gold" id="resetBtn" type="button">Send me a link</button>
           </div>
-        </details>
+</details>
+        <p style="margin:20px 0 0;font-size:14px;color:var(--muted);">New to the Academy? <a class="link-gold" href="register.html">Request access</a></p>
       </div>
     </div>
   </div>
@@ -63,7 +64,8 @@
         <div class="logo-slot" aria-hidden="true" style="margin-bottom:22px;">PDA</div>
         <h1 id="blockedTitle">Access needed</h1>
         <p class="lead" id="blockedText"></p>
-        <button class="btn-gold" id="blockedSignOut" type="button">Sign out</button>
+<button class="btn-gold hidden" id="requestAccessBtn" type="button">Request Academy access</button>
+        <button class="btn-gold" id="blockedSignOut" type="button" style="margin-top:12px;">Sign out</button>
       </div>
     </div>
   </div>
@@ -167,7 +169,7 @@
     var blockedMessages = {
       pending: ['Waiting for approval', 'Your request to join the Academy is waiting for an administrator to approve it. Please check back soon.'],
       denied: ['Access not approved', 'This account has not been approved for the Academy. If you think this is a mistake, please speak to an administrator.'],
-      no_access: ['Academy access needed', 'This account does not have Academy access yet. Please ask an administrator to add you.']
+      no_access: ['Academy access needed', 'This account does not have Academy access yet. You can request it below and an administrator will review your request.']
     };
 
     async function start() {
@@ -182,6 +184,8 @@
         var msg = blockedMessages[access.state] || blockedMessages.no_access;
         document.getElementById('blockedTitle').textContent = msg[0];
         document.getElementById('blockedText').textContent = msg[1];
+        document.getElementById('requestAccessBtn').classList.toggle('hidden', access.state !== 'no_access');
+        document.getElementById('blockedSignOut').className = access.state === 'no_access' ? 'btn-ghost' : 'btn-gold';
         show('blockedView');
       }
     }
@@ -226,7 +230,13 @@
 
     document.getElementById('homeSignOut').addEventListener('click', function () { PDA.signOut(); });
     document.getElementById('blockedSignOut').addEventListener('click', function () { PDA.signOut(); });
-
+    document.getElementById('requestAccessBtn').addEventListener('click', async function () {
+      this.disabled = true;
+      var r = await sbClient.rpc('request_academy_access');
+      if (r.error) { this.disabled = false; alert('Sorry, we could not send your request. Please try again.'); return; }
+      start();
+    });
+    
     start();
   </script>
 </body>
