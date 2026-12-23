@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Board | Pinnacle Darts Academy</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      body { margin: 0; font-family: Arial, sans-serif; background-color: #0a0a0a; color: #ffffff; min-height: 100vh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+      #screen { max-width: 900px; margin: 0 auto; padding: 14px 18px 40px; }
+      .topbar { display: flex; justify-content: space-between; align-items: center; padding: 6px 0 14px; }
+      .topbar strong { font-size: 1.4em; display: block; }
+      .sub { display: block; color: #8a8a8a; font-size: 0.85em; margin-top: 2px; }
+      .icon-btn { background: #1a1a1a; border: 1px solid #333333; color: #ffffff; border-radius: 12px; width: 52px; height: 52px; font-size: 1.5em; cursor: pointer; }
+      .menu { background: #1a1a1a; border: 1px solid #333333; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+      .menu button { display: block; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid #2a2a2a; color: #ffffff; padding: 16px 18px; font-size: 1em; cursor: pointer; font-family: Arial, sans-serif; }
+      .panel { background: #ffffff; color: #111111; border-radius: 18px; padding: 24px; }
+      .panel.center { text-align: center; }
+      .panel h2 { margin: 0 0 14px; font-size: 1.6em; }
+      .panel h3 { margin: 22px 0 10px; font-size: 1em; color: #555555; }
+      .big-msg { font-size: 1.15em; color: #444444; line-height: 1.5; }
+      .muted { color: #767676; font-size: 0.95em; }
+      .kicker { text-transform: uppercase; letter-spacing: 1.5px; font-size: 0.8em; color: #767676; font-weight: bold; margin-bottom: 8px; }
+      .desc { color: #555555; line-height: 1.5; }
+      .btn { display: block; width: 100%; background: #111111; color: #ffffff; border: none; border-radius: 14px; padding: 20px; font-size: 1.2em; font-weight: bold; cursor: pointer; margin-top: 16px; font-family: Arial, sans-serif; text-align: center; text-decoration: none; }
+      .btn.go { background: #111111; }
+      .btn.hit { background: #4dd88a; color: #0a2a18; }
+      .btn.ghost { background: #f0f0f0; color: #111111; }
+      .btn:disabled { opacity: 0.5; }
+      .pick { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; background: #f6f6f6; border: 2px solid #e6e6e6; border-radius: 14px; padding: 18px 20px; margin-bottom: 10px; cursor: pointer; font-size: 1.1em; color: #111111; font-family: Arial, sans-serif; text-align: left; }
+      .pick span { color: #767676; font-size: 0.85em; }
+      .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+      .pick.sq { align-items: center; text-align: center; margin: 0; padding: 26px 10px; }
+      .chosen { display: flex; flex-wrap: wrap; gap: 8px; min-height: 52px; align-items: center; margin-bottom: 8px; }
+      .pill { display: inline-flex; align-items: center; gap: 10px; background: #111111; color: #ffffff; border-radius: 30px; padding: 10px 14px 10px 18px; font-size: 1.05em; }
+      .pill button { background: #333333; border: none; color: #ffffff; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 1em; }
+      .name-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+      .name-btn { background: #f6f6f6; border: 2px solid #e6e6e6; border-radius: 12px; padding: 18px 12px; font-size: 1.05em; cursor: pointer; color: #111111; font-family: Arial, sans-serif; }
+      .name-btn:active { background: #e8e8e8; }
+      .name-btn:disabled { opacity: 0.4; }
+      .wheel-wrap { position: relative; width: 360px; max-width: 100%; margin: 10px auto 6px; }
+      .wheel-wrap canvas { width: 100%; height: auto; border-radius: 50%; }
+      .wheel-pointer { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 2.2em; color: #111111; z-index: 2; line-height: 1; }
+      .order-list { margin-top: 20px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+      .order-list > div, .ord { background: #f6f6f6; border-radius: 12px; padding: 14px 16px; font-size: 1.1em; display: flex; align-items: center; gap: 12px; }
+      .ord.now { background: #fff4d6; font-weight: bold; }
+      .ord.done { background: #eaf7ee; }
+      .num { display: inline-flex; width: 32px; height: 32px; border-radius: 50%; background: #111111; color: #ffffff; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9em; flex-shrink: 0; }
+      .up-next { font-size: 2em; font-weight: bold; margin: 10px 0 4px; }
+      .trophy { font-size: 3.5em; }
+      .table-wrap { overflow-x: auto; }
+      .res { width: 100%; border-collapse: collapse; margin: 14px 0; text-align: left; }
+      .res th, .res td { padding: 12px 10px; border-bottom: 1px solid #eeeeee; font-size: 1em; }
+      .mini { background: #f0f0f0; border: none; border-radius: 6px; padding: 4px 8px; font-size: 0.75em; cursor: pointer; margin-left: 6px; }
+      #runOverlay { display: none; position: fixed; inset: 0; background: #0a0a0a; z-index: 1000; overflow-y: auto; }
+      #runContent { max-width: 640px; margin: 0 auto; padding: 14px 18px 50px; }
+      .run-top { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+      .run-top strong { font-size: 1.3em; display: block; }
+      .progress { color: #8a8a8a; font-size: 0.9em; margin-bottom: 12px; }
+      .banner { background: #ffffff; color: #111111; border-radius: 14px; padding: 14px 18px; margin-bottom: 16px; font-weight: bold; }
+      .banner.light { font-weight: normal; color: #555555; }
+      .banner-sub { font-weight: normal; color: #555555; font-size: 0.95em; margin-top: 6px; }
+      .q { background: #ffffff; color: #111111; border-radius: 16px; text-align: center; font-size: 1.9em; font-weight: bold; padding: 30px 20px; margin-bottom: 18px; }
+      .opt { display: flex; justify-content: space-between; align-items: center; width: 100%; background: #ffffff; color: #111111; border: none; border-radius: 14px; padding: 22px 24px; margin-bottom: 12px; font-size: 1.15em; cursor: pointer; font-family: Arial, sans-serif; text-align: left; }
+      .opt.sel { background: #e6e6e6; }
+      .opt .pts { color: #888888; font-size: 0.8em; }
+      .run-input { width: 100%; padding: 20px; border: 1px solid #dddddd; border-radius: 12px; font-size: 1.6em; text-align: center; background: #ffffff; color: #111111; }
+      .log { background: #ffffff; color: #333333; border-radius: 14px; padding: 14px 18px; margin-bottom: 14px; font-size: 0.95em; }
+      .log-h { color: #888888; font-weight: bold; font-size: 0.85em; margin-bottom: 6px; }
+      #runContent .desc { background: #ffffff; border-radius: 14px; padding: 16px 20px; }
+      .center-block { text-align: center; padding-top: 24px; }
+      .center-block .big-msg { color: #8a8a8a; }
+      .score-big { font-size: 4em; font-weight: bold; margin: 6px 0; }
+      .grade { font-size: 1.3em; font-weight: bold; margin: 0 0 10px; }
+      .bonus { background: #1a1a1a; border-radius: 14px; padding: 14px 18px; margin: 14px 0; font-size: 1.05em; color: #cccccc; }
+      .bonus.gold { background: #3a2f05; color: #f5c518; font-weight: bold; }
+      .bonus.green { background: #0f2a1a; color: #4dd88a; font-weight: bold; }
+      .vs { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 22px 0; flex-wrap: wrap; }
+      .vp { font-size: 1.8em; font-weight: bold; }
+      .vsv { color: #767676; font-size: 1.2em; }
+      .legs-row { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
+      .legs-row label { display: flex; flex-direction: column; gap: 6px; font-weight: bold; }
+      .legs-row select { font-size: 1.6em; padding: 8px 14px; }
+      .sc-info { text-align: center; color: #767676; font-size: 0.9em; margin: 6px 0; }
+      .sc-players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .sc-p { color: #111111; background: #ffffff; border: 3px solid #e6e6e6; border-radius: 16px; padding: 12px; text-align: center; }
+      .sc-p.active { border-color: #4dd88a; background: #f1fff7; }
+      .sc-name { font-weight: bold; font-size: 1.15em; }
+      .sc-dot { color: #1b7a3a; font-size: 0.8em; }
+      .sc-legs { font-size: 0.9em; color: #767676; }
+      .sc-rem { font-size: 3.8em; font-weight: bold; line-height: 1.05; }
+      .sc-sub { font-size: 0.85em; color: #767676; }
+      .sc-entry { margin-top: 10px; }
+      .sc-display { display: flex; justify-content: space-between; align-items: center; background: #111111; color: #ffffff; border-radius: 12px; padding: 10px 16px; }
+      .sc-who { font-size: 1em; }
+      .sc-in { font-size: 2.2em; font-weight: bold; }
+      .sc-msg { min-height: 20px; color: #b3261e; font-size: 0.9em; text-align: center; margin: 4px 0; }
+      .sc-quick { display: flex; gap: 6px; margin-bottom: 8px; }
+      .sc-q { flex: 1; background: #f0f0f0; border: none; border-radius: 10px; padding: 12px 0; font-size: 1em; cursor: pointer; font-family: Arial, sans-serif; }
+      .sc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .sc-k { background: #f6f6f6; border: 2px solid #e0e0e0; border-radius: 14px; padding: 13px 0; font-size: 1.5em; font-weight: bold; cursor: pointer; font-family: Arial, sans-serif; color: #111111; }
+      .sc-k:active { background: #e0e0e0; }
+      .sc-k.go { background: #4dd88a; border-color: #4dd88a; color: #0a2a18; font-size: 1.2em; }
+      .sc-k.alt { background: #ececec; }
+      .sc-tools { display: flex; gap: 8px; }
+      .sc-tools .btn { margin-top: 12px; padding: 14px; font-size: 0.95em; }
+      .sc-panel { color: #111111; background: #ffffff; border: 2px solid #e6e6e6; border-radius: 16px; padding: 16px; margin-top: 10px; text-align: center; }
+      .sc-lab { font-size: 0.85em; color: #767676; margin: 12px 0 6px; }
+      .sc-opts { display: flex; gap: 10px; justify-content: center; }
+      .sc-opt { min-width: 64px; background: #f6f6f6; border: 2px solid #e0e0e0; border-radius: 12px; padding: 14px 0; font-size: 1.3em; cursor: pointer; font-family: Arial, sans-serif; color: #111111; }
+      .sc-opt.sel { background: #111111; color: #ffffff; border-color: #111111; }
+      .sc-opt.big { padding: 22px 0; min-width: 80px; font-size: 1.6em; }
+      .sc-stats td, .sc-stats th { text-align: center; }
+      .cele { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; overflow: hidden; background: radial-gradient(circle, rgba(77, 216, 138, 0.35), rgba(0, 0, 0, 0.82)); animation: celeFade 3s ease forwards; }
+      .cele-score { font-size: clamp(90px, 30vw, 260px); font-weight: 900; color: #ffffff; line-height: 1; text-shadow: 0 0 40px #4dd88a, 0 0 90px #4dd88a; animation: celePop 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+      .cele-sub { font-size: 1.5em; letter-spacing: 3px; text-transform: uppercase; color: #ffe27a; margin-top: 10px; animation: celeUp 0.6s 0.25s both; }
+      .cele-who { font-size: 1.3em; color: #ffffff; margin-top: 8px; animation: celeUp 0.6s 0.4s both; }
+      .conf { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation-name: confFall; animation-timing-function: linear; animation-fill-mode: forwards; }
+      @keyframes celeFade { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+      @keyframes celePop { 0% { transform: scale(0.2) rotate(-8deg); opacity: 0; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+      @keyframes celeUp { 0% { transform: translateY(20px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+      @keyframes confFall { 0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) translateX(var(--dx)) rotate(var(--rot)); opacity: 1; } }
+    </style>
+  </head>
+  <body>
+    <div id="screen"><div class="panel"><p class="big-msg">Loading...</p></div></div>
+    <div id="runOverlay"><div id="runContent"></div></div>
+    <script>
+      var SUPABASE_URL = 'https://xcygwejfphziercarakq.supabase.co';
+      var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhjeWd3ZWpmcGh6aWVyY2FyYWtxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4NDQwNDIsImV4cCI6MjA5ODQyMDA0Mn0.9FZ_OlIohNt0c-5cq4YI9pS1I1V2HvrggXtvZIXfr6U';
+      if (!window.sbClient) { window.sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }
+      var MAX_PER_BOARD = 4;
+      var cfg = { drill_beat_own: 2, drill_beat_group: 5, drill_first_best: 5 };
+      var groups = [];
+      var session = null;
+      var boardNumber = null;
+      var boardRow = null;
+      var attendees = [];
+      var boardPlayers = [];
+      var allBoardPlayers = [];
+      var drills = [];
+      var results = [];
+      var lobbyConfirmed = false;
+      var wheelBusy = false;
+      var run = null;
+      var rtChannel = null;
+      var pollTimer = null;
+      var refreshTimer = null;
+      var wakeLock = null;
+      var screenMode = 'boot';
+      var nameMap = {};
+      var matches = [];
+      var claiming = false;
+      var shownMatchId = null;
+
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function pName(p) { if (!p) { return 'Unknown'; } return p.full_name || p.username || 'Unknown'; }
+      function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+      function lsSet(k, v) { try { if (v == null) { window.localStorage.removeItem(k); } else { window.localStorage.setItem(k, v); } } catch (e) {} }
+      function fmtDate(s) { if (!s) { return ''; } return new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+      function groupName(id) { var g = groups.filter(function(x) { return x.id === id; })[0]; return g ? g.name : 'Group'; }
+
+      async function keepAwake() {
+        try { if (navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); } } catch (e) {}
+      }
+      document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') { keepAwake(); } });
+
+      function setScreen(html) { $('screen').innerHTML = html; }
+      function notice(text) { setScreen('<div class="panel"><p class="big-msg">' + esc(text) + '</p></div>'); }
+
+      async function init() {
+        keepAwake();
+        var res = await Promise.all([
+          sbClient.from('academy_leagues').select('id, name'),
+          sbClient.from('academy_points_config').select('key, value')
+        ]);
+        if (res[1].error) { notice('Live sessions are not set up yet.'); return; }
+        groups = res[0].data || [];
+        (res[1].data || []).forEach(function(c) { cfg[c.key] = Number(c.value); });
+        var sid = Number(lsGet('liveSessionId'));
+        var bn = Number(lsGet('liveBoardNumber'));
+        if (sid) {
+          var s = await sbClient.from('academy_live_sessions').select('*').eq('id', sid).single();
+          if (s.data && s.data.status !== 'finished' && s.data.status !== 'published') {
+            session = s.data;
+            if (bn >= 1 && bn <= session.num_boards) { boardNumber = bn; await enterBoard(); return; }
+            showBoardPicker();
+            return;
+          }
+          lsSet('liveSessionId', null);
+          lsSet('liveBoardNumber', null);
+        }
+        showSessionPicker();
+      }
+
+      async function showSessionPicker() {
+        stopRealtime();
+        session = null; boardNumber = null;
+        var r = await sbClient.from('academy_live_sessions').select('*').in('status', ['checkin', 'drills', 'matches']).order('session_date', { ascending: false }).order('id', { ascending: false }).limit(10);
+        var list = r.data || [];
+        if (!list.length) { setScreen('<div class="panel"><h2>No live sessions</h2><p class="big-msg">Start a session from the admin page first.</p><button class="btn" onclick="showSessionPicker()">Refresh</button></div>'); return; }
+        setScreen('<div class="panel"><h2>Choose the session</h2>' + list.map(function(s) {
+          return '<button class="pick" onclick="chooseSession(' + s.id + ')"><strong>' + esc(groupName(s.academy_league_id)) + '</strong><span>' + fmtDate(s.session_date) + ' · ' + s.start_score + ' · first to ' + s.legs_to_win + '</span></button>';
+        }).join('') + '</div>');
+      }
+
+      async function chooseSession(id) {
+        var s = await sbClient.from('academy_live_sessions').select('*').eq('id', id).single();
+        if (!s.data) { return; }
+        session = s.data;
+        lsSet('liveSessionId', String(id));
+        lsSet('liveBoardNumber', null);
+        showBoardPicker();
+      }
+
+      async function showBoardPicker() {
+        var res = await Promise.all([
+          sbClient.from('academy_live_boards').select('*').eq('session_id', session.id).order('board_number'),
+          sbClient.from('academy_live_board_players').select('board_number').eq('session_id', session.id)
+        ]);
+        var boards = res[0].data || [];
+        var counts = {};
+        (res[1].data || []).forEach(function(b) { counts[b.board_number] = (counts[b.board_number] || 0) + 1; });
+        setScreen('<div class="panel"><h2>Which board is this tablet on?</h2><div class="pick-grid">' + boards.map(function(b) {
+          var n = counts[b.board_number] || 0;
+          return '<button class="pick sq" onclick="chooseBoard(' + b.board_number + ')"><strong>Board ' + b.board_number + '</strong><span>' + (n ? n + ' player' + (n > 1 ? 's' : '') : 'Empty') + '</span></button>';
+        }).join('') + '</div><button class="btn ghost" onclick="showSessionPicker()">Change session</button></div>');
+      }
+
+      async function chooseBoard(n) {
+        boardNumber = n;
+        lsSet('liveBoardNumber', String(n));
+        await enterBoard();
+      }
+
+      async function enterBoard() {
+        lobbyConfirmed = false;
+        await loadAll();
+        subscribe();
+      }
+
+      function stopRealtime() {
+        if (rtChannel) { sbClient.removeChannel(rtChannel); rtChannel = null; }
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      }
+
+      function subscribe() {
+        stopRealtime();
+        var id = session.id;
+        var ch = sbClient.channel('board-' + id + '-' + boardNumber);
+        ['academy_live_attendees', 'academy_live_board_players', 'academy_live_drill_results', 'academy_live_matches'].forEach(function(t) {
+          ch.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: 'session_id=eq.' + id }, scheduleRefresh);
+        });
+        ch.on('postgres_changes', { event: '*', schema: 'public', table: 'academy_live_sessions', filter: 'id=eq.' + id }, scheduleRefresh);
+        ch.subscribe();
+        rtChannel = ch;
+        pollTimer = setInterval(function() { loadAll(true); }, 10000);
+      }
+
+      function scheduleRefresh() {
+        if (refreshTimer) { clearTimeout(refreshTimer); }
+        refreshTimer = setTimeout(function() { loadAll(true); }, 500);
+      }
+
+      async function loadAll(quiet) {
+        if (!session) { return; }
+        if (quiet && (run || wheelBusy)) { return; }
+        var sid = session.id;
+        var res = await Promise.all([
+          sbClient.from('academy_live_sessions').select('*').eq('id', sid).single(),
+          sbClient.from('academy_live_attendees').select('*').eq('session_id', sid),
+          sbClient.from('academy_live_boards').select('*').eq('session_id', sid).eq('board_number', boardNumber).single(),
+          sbClient.from('academy_live_board_players').select('*').eq('session_id', sid).order('throw_order'),
+          sbClient.from('academy_live_drill_results').select('*').eq('session_id', sid),
+          sbClient.from('academy_live_matches').select('*').eq('session_id', sid),
+          sbClient.rpc('live_names', { p_session: sid })
+        ]);
+        if (res[0].data) { session = res[0].data; }
+        if (session.status === 'finished' || session.status === 'published') { stopRealtime(); lsSet('liveSessionId', null); notice('This session has finished.'); return; }
+        (res[6].data || []).forEach(function(p) { nameMap[p.id] = p; });
+        attendees = (res[1].data || []).map(function(a) { a.profiles = nameMap[a.player_id]; return a; });
+        boardRow = res[2].data || null;
+        allBoardPlayers = (res[3].data || []).map(function(b) { b.profiles = nameMap[b.player_id]; return b; });
+        boardPlayers = allBoardPlayers.filter(function(b) { return b.board_number === boardNumber; });
+        results = res[4].data || [];
+        matches = res[5].data || [];
+        var ids = session.drill_ids || [];
+        var loadedIds = drills.map(function(d) { return d.id; });
+        var same = ids.length === loadedIds.length && ids.every(function(i) { return loadedIds.indexOf(i) > -1; });
+        if (!same) {
+          if (ids.length) {
+            var dr = await sbClient.from('drills').select('*, drill_targets(id, target_name, sort_order, is_subtitle, entry_type, repeat_count, checkout_min, checkout_max, description, drill_score_options(id, label, points, sort_order))').in('id', ids);
+            var byId = {};
+            (dr.data || []).forEach(function(d) { byId[d.id] = d; });
+            drills = ids.map(function(i) { return byId[i]; }).filter(Boolean);
+          } else { drills = []; }
+        }
+        render();
+      }
+
+      function hasResult(playerId, drillId) {
+        return results.some(function(r) { return r.player_id === playerId && r.drill_id === drillId; });
+      }
+      function getResult(playerId, drillId) {
+        return results.filter(function(r) { return r.player_id === playerId && r.drill_id === drillId; })[0] || null;
+      }
+      function orderedPlayers() {
+        return boardPlayers.filter(function(b) { return b.throw_order != null; }).sort(function(a, b) { return a.throw_order - b.throw_order; });
+      }
+      function nextTask() {
+        var ordered = orderedPlayers();
+        for (var i = 0; i < drills.length; i++) {
+          for (var j = 0; j < ordered.length; j++) {
+            if (!hasResult(ordered[j].player_id, drills[i].id)) { return { drill: drills[i], drillIndex: i, player: ordered[j], playerIndex: j, total: ordered.length }; }
+          }
+        }
+        return null;
+      }
+
+      function headerHtml() {
+        return '<div class="topbar"><div><strong>Board ' + boardNumber + '</strong><span class="sub">' + esc(groupName(session.academy_league_id)) + ' · ' + fmtDate(session.session_date) + '</span></div>' +
+          '<div class="top-actions"><button class="icon-btn" onclick="toggleMenu()">⋮</button></div></div>' +
+          '<div id="menuBox" class="menu" style="display:none;">' +
+          '<button onclick="menuRespin()">Re-spin the order</button>' +
+          '<button onclick="menuClear()">Clear this board</button>' +
+          '<button onclick="menuFullscreen()">Full screen</button>' +
+          '<button onclick="menuChangeBoard()">Change board</button>' +
+          '<button onclick="menuChangeSession()">Change session</button></div>';
+      }
+      function toggleMenu() { var m = $('menuBox'); if (m) { m.style.display = m.style.display === 'none' ? 'block' : 'none'; } }
+      function menuFullscreen() {
+        var el = document.documentElement;
+        if (el.requestFullscreen) { el.requestFullscreen(); } else if (el.webkitRequestFullscreen) { el.webkitRequestFullscreen(); }
+        toggleMenu();
+      }
+      function menuChangeBoard() { stopRealtime(); lsSet('liveBoardNumber', null); showBoardPicker(); }
+      function menuChangeSession() { stopRealtime(); lsSet('liveSessionId', null); lsSet('liveBoardNumber', null); showSessionPicker(); }
+      async function menuClear() {
+        toggleMenu();
+        if (!confirm('Remove all players from this board? Scores already saved are kept.')) { return; }
+        await sbClient.from('academy_live_board_players').delete().eq('session_id', session.id).eq('board_number', boardNumber);
+        await sbClient.from('academy_live_boards').update({ status: 'free' }).eq('session_id', session.id).eq('board_number', boardNumber);
+        lobbyConfirmed = false;
+        loadAll();
+      }
+      async function menuRespin() {
+        toggleMenu();
+        if (!confirm('Spin the wheel again to set a new order?')) { return; }
+        await sbClient.from('academy_live_board_players').update({ throw_order: null }).eq('session_id', session.id).eq('board_number', boardNumber);
+        lobbyConfirmed = true;
+        loadAll();
+      }
+
+      function render() {
+        if (run) { return; }
+        var myMatch = matches.filter(function(m) { return m.status === 'live' && m.board_number === boardNumber; })[0];
+        if (myMatch) {
+          if (screenMode === 'match' && shownMatchId === myMatch.id) {
+            if (sc && sc.m.id === myMatch.id && sc.m.marker_id !== myMatch.marker_id) { sc.m.marker_id = myMatch.marker_id; var mk = $('scMarker'); if (mk) { mk.textContent = scMarkerLabel(); } }
+            if (!myMatch.marker_id) { tryMarker(myMatch.id); }
+            return;
+          }
+          screenMode = 'match'; shownMatchId = myMatch.id; startScorer(myMatch); return;
+        }
+        shownMatchId = null;
+        var earlyFree = session.status === 'drills' && boardDrillsComplete() && matches.some(function(m) { return m.status === 'queued'; });
+        if ((session.status === 'matches' && !drillsPending()) || earlyFree) { screenMode = 'waitmatch'; renderWaitMatch(); tryClaim(); return; }
+        var missing = boardPlayers.filter(function(b) { return b.throw_order == null; });
+        var ordered = orderedPlayers();
+        if (!boardPlayers.length) { screenMode = 'lobby'; renderLobby(); return; }
+        if (missing.length && ordered.length) { appendLateArrivals(missing, ordered); return; }
+        if (missing.length && !lobbyConfirmed) { screenMode = 'lobby'; renderLobby(); return; }
+        if (missing.length) { screenMode = 'wheel'; renderWheel(); return; }
+        if (!drills.length) { setScreen(headerHtml() + '<div class="panel"><p class="big-msg">No drills were chosen for this session. Add them in the admin page.</p></div>'); return; }
+        var task = nextTask();
+        if (task) { screenMode = 'intro'; renderIntro(task); return; }
+        screenMode = 'done'; renderDone();
+      }
+      async function appendLateArrivals(missing, ordered) {
+        if (wheelBusy) { return; }
+        wheelBusy = true;
+        var next = ordered[ordered.length - 1].throw_order;
+        var sorted = missing.slice().sort(function(a, b) { return a.id - b.id; });
+        for (var i = 0; i < sorted.length; i++) {
+          next++;
+          await sbClient.from('academy_live_board_players').update({ throw_order: next }).eq('session_id', session.id).eq('player_id', sorted[i].player_id);
+        }
+        wheelBusy = false;
+        loadAll();
+      }
+
+      function renderLobby() {
+        var onBoard = {};
+        allBoardPlayers.forEach(function(b) { onBoard[b.player_id] = b.board_number; });
+        var available = attendees.filter(function(a) { return !onBoard[a.player_id]; });
+        available.sort(function(a, b) { return pName(a.profiles).toLowerCase() < pName(b.profiles).toLowerCase() ? -1 : 1; });
+        var html = headerHtml() + '<div class="panel"><h2>Who is on this board?</h2>';
+        html += '<div class="chosen">' + (boardPlayers.length ? boardPlayers.map(function(b) {
+          return '<span class="pill">' + esc(pName(b.profiles)) + '<button onclick="removeFromBoard(\'' + b.player_id + '\')">✕</button></span>';
+        }).join('') : '<span class="muted">Tap names below to add players (up to ' + MAX_PER_BOARD + ').</span>') + '</div>';
+        if (boardPlayers.length >= 2) {
+          html += '<button class="btn go" onclick="confirmPlayers()">Spin the wheel</button>';
+        } else if (boardPlayers.length === 1) {
+          html += '<button class="btn go" onclick="confirmPlayers()">Start drills</button>';
+        }
+        html += '<h3>Checked in and free (' + available.length + ')</h3><div class="name-grid">';
+        html += available.length ? available.map(function(a) {
+          return '<button class="name-btn"' + (boardPlayers.length >= MAX_PER_BOARD ? ' disabled' : '') + ' onclick="addToBoard(\'' + a.player_id + '\')">' + esc(pName(a.profiles)) + '</button>';
+        }).join('') : '<p class="muted">Nobody left. Check more players in from the admin page.</p>';
+        html += '</div></div>';
+        setScreen(html);
+      }
+
+      async function addToBoard(playerId) {
+        if (boardPlayers.length >= MAX_PER_BOARD) { return; }
+        var r = await sbClient.from('academy_live_board_players').insert([{ session_id: session.id, board_number: boardNumber, player_id: playerId }]);
+        if (r.error) { alert('Could not add that player. They may already be on another board.'); loadAll(); return; }
+        await sbClient.from('academy_live_boards').update({ status: 'drills' }).eq('session_id', session.id).eq('board_number', boardNumber);
+        loadAll();
+      }
+      async function removeFromBoard(playerId) {
+        var r = await sbClient.from('academy_live_board_players').delete().eq('session_id', session.id).eq('player_id', playerId);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        if (boardPlayers.length <= 1) {
+          await sbClient.from('academy_live_boards').update({ status: 'free' }).eq('session_id', session.id).eq('board_number', boardNumber);
+        }
+        loadAll();
+      }
+      async function confirmPlayers() {
+        lobbyConfirmed = true;
+        if (boardPlayers.length === 1) {
+          var r = await sbClient.from('academy_live_board_players').update({ throw_order: 1 }).eq('session_id', session.id).eq('player_id', boardPlayers[0].player_id);
+          if (r.error) { alert('Error: ' + r.error.message); return; }
+        }
+        loadAll();
+      }
+
+      /* ---------- Wheel ---------- */
+      var WHEEL_COLORS = ['#f5c518', '#4dd88a', '#5aa9ff', '#ff7a7a', '#b48cff', '#ffa94d'];
+      function renderWheel() {
+        var html = headerHtml() + '<div class="panel center"><h2>Who does the first drill?</h2>';
+        html += '<div class="wheel-wrap"><div class="wheel-pointer">▼</div><canvas id="wheelCanvas" width="360" height="360"></canvas></div>';
+        html += '<button class="btn go" id="spinBtn" onclick="spinWheel()">SPIN</button>';
+        html += '</div>';
+        setScreen(html);
+        drawWheel(boardPlayers.slice().sort(function(a, b) { return a.id - b.id; }));
+      }
+      function drawWheel(players) {
+        var c = $('wheelCanvas');
+        if (!c) { return; }
+        var ctx = c.getContext('2d');
+        var n = players.length;
+        var r = 176;
+        var seg = 2 * Math.PI / n;
+        ctx.clearRect(0, 0, 360, 360);
+        for (var i = 0; i < n; i++) {
+          var start = -Math.PI / 2 + i * seg;
+          ctx.beginPath();
+          ctx.moveTo(180, 180);
+          ctx.arc(180, 180, r, start, start + seg);
+          ctx.closePath();
+          ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+          ctx.fill();
+          ctx.strokeStyle = '#0a0a0a';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.save();
+          ctx.translate(180, 180);
+          ctx.rotate(start + seg / 2);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#111111';
+          ctx.font = 'bold ' + (n > 4 ? 16 : 20) + 'px Arial';
+          var label = pName(players[i].profiles);
+          if (label.length > 16) { label = label.slice(0, 15) + '…'; }
+          ctx.fillText(label, r - 14, 7);
+          ctx.restore();
+        }
+      }
+      function randomIndex(n) {
+        try {
+          var a = new Uint32Array(1);
+          window.crypto.getRandomValues(a);
+          return a[0] % n;
+        } catch (e) { return Math.floor(Math.random() * n); }
+      }
+      async function spinWheel() {
+        if (wheelBusy) { return; }
+        var players = boardPlayers.slice().sort(function(a, b) { return a.id - b.id; });
+        if (players.length < 2) { return; }
+        wheelBusy = true;
+        $('spinBtn').disabled = true;
+        var k = randomIndex(players.length);
+        var seg = 360 / players.length;
+        var target = 360 * 5 + (360 - (k + 0.5) * seg);
+        var c = $('wheelCanvas');
+        c.style.transition = 'none';
+        c.style.transform = 'rotate(0deg)';
+        void c.offsetWidth;
+        c.style.transition = 'transform 4.5s cubic-bezier(0.12, 0.7, 0.1, 1)';
+        c.style.transform = 'rotate(' + target + 'deg)';
+        await new Promise(function(res) { setTimeout(res, 4700); });
+        var failed = false;
+        for (var i = 0; i < players.length; i++) {
+          var p = players[(k + i) % players.length];
+          var r = await sbClient.from('academy_live_board_players').update({ throw_order: i + 1 }).eq('session_id', session.id).eq('player_id', p.player_id);
+          if (r.error) { failed = true; alert('Error: ' + r.error.message); break; }
+        }
+        wheelBusy = false;
+        await loadAll();
+      }
+
+      /* ---------- Intro / done ---------- */
+      function renderIntro(task) {
+        var ordered = orderedPlayers();
+        var rows = ordered.map(function(b, i) {
+          var done = hasResult(b.player_id, task.drill.id);
+          var isNow = b.player_id === task.player.player_id;
+          return '<div class="ord' + (isNow ? ' now' : '') + (done ? ' done' : '') + '"><span class="num">' + (i + 1) + '</span>' + esc(pName(b.profiles)) + (done ? ' ✓' : (isNow ? ' ← up next' : '')) + '</div>';
+        }).join('');
+        var html = headerHtml() + '<div class="panel center"><div class="kicker">Drill ' + (task.drillIndex + 1) + ' of ' + drills.length + '</div><h2>' + esc(task.drill.title) + '</h2>' +
+          (task.drill.description ? '<p class="desc">' + task.drill.description + '</p>' : '') +
+          '<div class="up-next">' + esc(pName(task.player.profiles)) + '</div>' +
+          '<button class="btn go" onclick="startRun(' + task.drill.id + ', \'' + task.player.player_id + '\')">Start drill</button>' +
+          '<div class="order-list">' + rows + '</div></div>';
+        setScreen(html);
+      }
+
+      function boardDrillsComplete() {
+        if (!boardPlayers.length || !drills.length) { return false; }
+        if (boardPlayers.some(function(b) { return b.throw_order == null; })) { return false; }
+        return !nextTask();
+      }
+
+      var lastMarkerTry = 0;
+      async function tryMarker(id) {
+        if (Date.now() - lastMarkerTry < 8000) { return; }
+        lastMarkerTry = Date.now();
+        try {
+          var r = await sbClient.rpc('pick_marker', { p_match: id });
+          if (r.data) { loadAll(true); }
+        } catch (e) { console.error(e); }
+      }
+
+      function scMarkerLabel() { return sc && sc.m.marker_id ? 'Marker: ' + mPlayer(sc.m.marker_id) : 'No marker free yet'; }
+
+      function celebrate(score, who) {
+        var old = document.getElementById('cele'); if (old) { old.remove(); }
+        var d = document.createElement('div'); d.id = 'cele'; d.className = 'cele';
+        var colours = ['#4dd88a', '#ffe27a', '#ff6b6b', '#6bb8ff', '#ffffff', '#ff9ff3'];
+        var conf = '';
+        for (var i = 0; i < 70; i++) {
+          conf += '<i class="conf" style="left:' + (Math.random() * 100) + '%;background:' + colours[i % colours.length] + ';animation-delay:' + (Math.random() * 0.6) + 's;animation-duration:' + (1.6 + Math.random() * 1.4) + 's;--rot:' + Math.round(Math.random() * 720 - 360) + 'deg;--dx:' + Math.round(Math.random() * 160 - 80) + 'px"></i>';
+        }
+        d.innerHTML = conf + '<div class="cele-score">' + score + '</div><div class="cele-sub">' + (score === 180 ? 'One hundred and eighty!' : 'Massive score!') + '</div><div class="cele-who">' + esc(who) + '</div>';
+        document.body.appendChild(d);
+        try { if (navigator.vibrate) { navigator.vibrate([120, 60, 120]); } } catch (e) {}
+        setTimeout(function() { if (d.parentNode) { d.remove(); } }, 3000);
+      }
+
+      function drillsPending() {
+        if (!boardPlayers.length || !drills.length) { return false; }
+        if (boardPlayers.some(function(b) { return b.throw_order == null; })) { return false; }
+        return !!nextTask();
+      }
+
+      function mPlayer(id) {
+        var a = attendees.filter(function(x) { return x.player_id === id; })[0];
+        return a ? pName(a.profiles) : 'Player';
+      }
+
+      async function tryClaim() {
+        if (claiming) { return; }
+        if (!matches.some(function(m) { return m.status === 'queued'; })) { return; }
+        claiming = true;
+        try {
+          var r = await sbClient.rpc('claim_next_match', { p_session: session.id, p_board: boardNumber });
+          if (r.error) { console.error(r.error); }
+          else if (r.data && (Array.isArray(r.data) ? r.data.length : r.data.id)) { claiming = false; await loadAll(); return; }
+        } catch (e) { console.error(e); }
+        claiming = false;
+      }
+
+      function renderWaitMatch() {
+        var queued = matches.filter(function(m) { return m.status === 'queued'; }).length;
+        var live = matches.filter(function(m) { return m.status === 'live'; }).length;
+        var done = matches.filter(function(m) { return m.status === 'completed'; }).length;
+        var txt = queued ? 'Waiting for the next match to be ready. Its players may still be on drills or playing.' : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
+        setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🎯</div><h2>Board ' + boardNumber + ' is free</h2><p class="muted">' + txt + '</p>' +
+          '<p class="muted">' + queued + ' in the queue · ' + live + ' playing · ' + done + ' finished</p>' +
+          '<button class="btn ghost" onclick="tryClaim()">Check for next match</button></div>');
+      }
+
+      function renderMatch(m) {
+        var n1 = esc(mPlayer(m.player1_id)); var n2 = esc(mPlayer(m.player2_id));
+        var opts = function(id) { var h = ''; for (var i = 0; i <= m.legs_to_win; i++) { h += '<option value="' + i + '">' + i + '</option>'; } return '<select id="' + id + '">' + h + '</select>'; };
+        setScreen(headerHtml() + '<div class="panel center"><div class="muted">Round ' + m.round + ' · First to ' + m.legs_to_win + ' · ' + m.start_score + '</div>' +
+          '<div class="vs"><div class="vp">' + n1 + '</div><div class="vsv">v</div><div class="vp">' + n2 + '</div></div>' +
+          '<p class="muted">Throw for the bull to decide who starts. The scorer is coming soon, so enter the final legs when the match ends.</p>' +
+          '<div class="legs-row"><label>' + n1 + ' legs ' + opts('mL1') + '</label><label>' + n2 + ' legs ' + opts('mL2') + '</label></div>' +
+          '<button class="btn go" onclick="saveMatchResult(' + m.id + ')">Save result</button>' +
+          '<button class="btn ghost" onclick="returnMatch(' + m.id + ')">Put back in queue</button></div>');
+      }
+
+      async function saveMatchResult(id) {
+        var m = matches.filter(function(x) { return x.id === id; })[0];
+        if (!m) { return; }
+        var a = parseInt($('mL1').value, 10); var b = parseInt($('mL2').value, 10);
+        var w = m.legs_to_win;
+        if (!((a === w && b < w) || (b === w && a < w))) { alert('One player must have exactly ' + w + ' legs and the other fewer.'); return; }
+        var winner = a > b ? m.player1_id : m.player2_id;
+        if (!confirm('Save ' + mPlayer(m.player1_id) + ' ' + a + ' - ' + b + ' ' + mPlayer(m.player2_id) + '?')) { return; }
+        var r = await sbClient.from('academy_live_matches').update({ p1_legs: a, p2_legs: b, winner_id: winner, status: 'completed', finished_at: new Date().toISOString() }).eq('id', id).eq('status', 'live');
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        shownMatchId = null; screenMode = 'boot';
+        loadAll();
+      }
+
+      async function returnMatch(id) {
+        if (!confirm('Put this match back in the queue?')) { return; }
+        var r = await sbClient.from('academy_live_matches').update({ status: 'queued', board_number: null }).eq('id', id).eq('status', 'live');
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        shownMatchId = null; screenMode = 'boot';
+        loadAll();
+      }
+
+      /* ---------- Darts scorer ---------- */
+      var sc = null;
+      var BAD_VISITS = [179, 178, 176, 175, 173, 172, 169, 166, 163];
+
+      function checkable(r) { return r >= 2 && r <= 170 && VALID_CHECKOUTS.indexOf(r) > -1; }
+
+      async function startScorer(m) {
+        sc = { m: m, legs: [], visits: [], input: '', pending: null, busy: false, msg: '' };
+        setScreen(headerHtml() + '<div class="panel center"><p class="muted">Loading match...</p></div>');
+        var res = await Promise.all([
+          sbClient.from('academy_live_legs').select('*').eq('match_id', m.id).order('leg_number'),
+          sbClient.from('academy_live_visits').select('*').eq('match_id', m.id).order('id')
+        ]);
+        if (res[0].error || res[1].error) { alert('Could not load the match: ' + ((res[0].error || res[1].error).message)); return; }
+        sc.legs = res[0].data || [];
+        sc.visits = res[1].data || [];
+        scRender();
+      }
+
+      function scOther(id) { return id === sc.m.player1_id ? sc.m.player2_id : sc.m.player1_id; }
+      function scWins(pid) { return sc.legs.filter(function(l) { return l.winner_id === pid; }).length; }
+      function scCurLeg() { var l = sc.legs[sc.legs.length - 1]; return (l && !l.winner_id) ? l : null; }
+      function scLegVisits(leg) { return sc.visits.filter(function(v) { return v.leg_id === leg.id; }); }
+      function scRemaining(pid, leg) {
+        var left = sc.m.start_score;
+        scLegVisits(leg).forEach(function(v) { if (v.player_id === pid && !v.is_bust) { left -= v.score; } });
+        return left;
+      }
+      function scTurn(leg) { return scLegVisits(leg).length % 2 === 0 ? leg.starter_id : scOther(leg.starter_id); }
+      function scDecided() {
+        var w = sc.m.legs_to_win;
+        return scWins(sc.m.player1_id) >= w || scWins(sc.m.player2_id) >= w;
+      }
+      function scStats(pid) {
+        var vs = sc.visits.filter(function(v) { return v.player_id === pid; });
+        var pts = 0, darts = 0, dbl = 0, co = 0, hi = 0, c180 = 0, c171 = 0, hiCo = 0, co100 = 0, lastScore = null;
+        vs.forEach(function(v) {
+          pts += v.is_bust ? 0 : v.score; darts += v.darts_used;
+          dbl += v.darts_at_double || 0;
+          if (v.is_checkout) { co++; if (v.score > hiCo) { hiCo = v.score; } if (v.score >= 100) { co100++; } }
+          if (!v.is_bust) {
+            if (v.score > hi) { hi = v.score; }
+            if (v.score === 180) { c180++; }
+            if (v.score >= 171 && v.score <= 180) { c171++; }
+          }
+          lastScore = v.is_bust ? 'Bust' : v.score;
+        });
+        var breaks = sc.legs.filter(function(l) { return l.winner_id === pid && l.starter_id !== pid; }).length;
+        return {
+          avg: darts ? Math.round(pts / darts * 3 * 100) / 100 : 0,
+          checkouts: co, double_darts: dbl, checkout_pct: dbl ? Math.round(co / dbl * 1000) / 10 : 0,
+          highest_visit: hi, count_180: c180, count_171_plus: c171, highest_checkout: hiCo, checkouts_100_plus: co100,
+          breaks_of_throw: breaks, legs_won: scWins(pid), darts: darts, points: pts, last: lastScore
+        };
+      }
+
+      function scRender() {
+        if (!sc) { return; }
+        var m = sc.m;
+        var n1 = esc(mPlayer(m.player1_id)); var n2 = esc(mPlayer(m.player2_id));
+        var info = 'Round ' + m.round + ' · First to ' + m.legs_to_win + ' · ' + m.start_score;
+        var mkHtml = ' · <span id="scMarker">' + esc(scMarkerLabel()) + '</span>';
+        if (!sc.legs.length) {
+          setScreen(headerHtml() + '<div class="panel center"><div class="muted">' + info + mkHtml + '</div>' +
+            '<div class="vs"><div class="vp">' + n1 + '</div><div class="vsv">v</div><div class="vp">' + n2 + '</div></div>' +
+            '<h2>Throw for the bull</h2><p class="muted">Who won the bull? They throw first in leg 1 and in the deciding leg.</p>' +
+            '<div class="legs-row"><button class="btn go" style="width:auto;padding:20px 40px;" onclick="scBull(\'' + m.player1_id + '\')">' + n1 + '</button>' +
+            '<button class="btn go" style="width:auto;padding:20px 40px;" onclick="scBull(\'' + m.player2_id + '\')">' + n2 + '</button></div>' +
+            '<button class="btn ghost" onclick="scManual()">Enter result manually instead</button></div>');
+          return;
+        }
+        if (scDecided()) { scRenderDone(); return; }
+        var leg = scCurLeg();
+        if (!leg) { scNextLeg(); return; }
+        var turn = scTurn(leg);
+        var cards = [m.player1_id, m.player2_id].map(function(pid) {
+          var st = scStats(pid);
+          var rem = scRemaining(pid, leg);
+          return '<div class="sc-p' + (pid === turn ? ' active' : '') + '">' +
+            '<div class="sc-name">' + esc(mPlayer(pid)) + (leg.starter_id === pid ? ' <span class="sc-dot" title="Threw first in this leg">●</span>' : '') + '</div>' +
+            '<div class="sc-legs">Legs ' + scWins(pid) + '</div>' +
+            '<div class="sc-rem">' + rem + '</div>' +
+            '<div class="sc-sub">Avg ' + st.avg.toFixed(1) + ' · Last ' + (st.last == null ? '-' : st.last) + '</div></div>';
+        }).join('');
+        var body = '';
+        if (sc.pending) { body = scPendingHtml(leg, turn); }
+        else {
+          var quick = [26, 41, 45, 60, 81, 85, 100].map(function(q) { return '<button class="sc-q" onclick="scQuick(' + q + ')">' + q + '</button>'; }).join('');
+          var keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function(d) { return '<button class="sc-k" onclick="scDigit(' + d + ')">' + d + '</button>'; }).join('') +
+            '<button class="sc-k alt" onclick="scBack()">⌫</button><button class="sc-k" onclick="scDigit(0)">0</button><button class="sc-k go" onclick="scSubmit()">Score</button>';
+          body = '<div class="sc-entry"><div class="sc-display"><span class="sc-who">' + esc(mPlayer(turn)) + '</span><span id="scInput" class="sc-in">' + (sc.input === '' ? '0' : sc.input) + '</span></div>' +
+            '<div class="sc-msg" id="scMsg">' + esc(sc.msg || '') + '</div>' +
+            '<div class="sc-quick">' + quick + '</div><div class="sc-pad">' + keys + '</div></div>';
+        }
+        var tools = '<div class="sc-tools"><button class="btn ghost" onclick="scUndo()">Edit last score</button>' +
+          '<button class="btn ghost" onclick="scBustBtn()">Bust</button>' +
+          '<button class="btn ghost" onclick="scManual()">Enter result manually</button></div>';
+        setScreen(headerHtml() + '<div class="sc"><div class="sc-info">' + info + ' · Leg ' + leg.leg_number + mkHtml + '</div><div class="sc-players">' + cards + '</div>' + body + tools + '</div>');
+      }
+
+      function scPendingHtml(leg, turn) {
+        var p = sc.pending; var nm = esc(mPlayer(turn));
+        var sel = function(group, vals, cur) {
+          return vals.map(function(v) { return '<button class="sc-opt' + (v === cur ? ' sel' : '') + '" onclick="scSet(\'' + group + '\',' + v + ')">' + v + '</button>'; }).join('');
+        };
+        if (p.type === 'checkout') {
+          return '<div class="sc-panel"><h3>' + nm + ' checks out ' + p.score + '</h3>' +
+            '<div class="sc-lab">Darts used</div><div class="sc-opts">' + sel('darts', [1, 2, 3], p.darts) + '</div>' +
+            '<div class="sc-lab">Darts at a double (including the winning dart)</div><div class="sc-opts">' + sel('dbl', [1, 2, 3], p.dbl) + '</div>' +
+            '<button class="btn hit" onclick="scConfirmCheckout()">Confirm checkout</button><button class="btn ghost" onclick="scCancel()">Cancel</button></div>';
+        }
+        if (p.type === 'bust') {
+          return '<div class="sc-panel"><h3>Bust</h3><p class="muted">' + nm + ' scores 0 and stays on ' + scRemaining(turn, leg) + '.</p>' +
+            (checkable(scRemaining(turn, leg)) ? '<div class="sc-lab">Darts at a double</div><div class="sc-opts">' + sel('dbl', [0, 1, 2, 3], p.dbl) + '</div>' : '') +
+            '<button class="btn go" onclick="scConfirmBust()">Confirm bust</button><button class="btn ghost" onclick="scCancel()">Cancel</button></div>';
+        }
+        return '<div class="sc-panel"><h3>' + nm + ' scored ' + p.score + '</h3><div class="sc-lab">Darts thrown at a double</div><div class="sc-opts">' +
+          [0, 1, 2, 3].map(function(v) { return '<button class="sc-opt big" onclick="scDouble(' + v + ')">' + v + '</button>'; }).join('') +
+          '</div><button class="btn ghost" onclick="scCancel()">Cancel</button></div>';
+      }
+
+      function scMsg(t) { sc.msg = t; var e = $('scMsg'); if (e) { e.textContent = t; } }
+      function scShowInput() { var e = $('scInput'); if (e) { e.textContent = sc.input === '' ? '0' : sc.input; } }
+      function scDigit(d) { if (sc.busy || sc.pending) { return; } if (sc.input.length >= 3) { return; } sc.input = (sc.input === '0' ? '' : sc.input) + d; scMsg(''); scShowInput(); }
+      function scBack() { if (sc.pending) { return; } sc.input = sc.input.slice(0, -1); scMsg(''); scShowInput(); }
+      function scQuick(q) { if (sc.pending) { return; } sc.input = String(q); scMsg(''); scShowInput(); }
+      function scCancel() { sc.pending = null; sc.input = ''; scRender(); }
+      function scSet(group, v) { if (!sc.pending) { return; } if (group === 'darts') { sc.pending.darts = v; } else { sc.pending.dbl = v; } scRender(); }
+
+      function scSubmit() {
+        if (sc.busy || sc.pending) { return; }
+        var leg = scCurLeg(); if (!leg) { return; }
+        var turn = scTurn(leg);
+        var n = sc.input === '' ? 0 : parseInt(sc.input, 10);
+        if (isNaN(n) || n < 0 || n > 180) { scMsg('Enter a score between 0 and 180.'); return; }
+        if (BAD_VISITS.indexOf(n) > -1) { scMsg(n + ' cannot be scored with three darts.'); return; }
+        var rem = scRemaining(turn, leg); var after = rem - n;
+        if (n === rem && checkable(rem)) { sc.pending = { type: 'checkout', score: n, darts: 3, dbl: 1 }; scRender(); return; }
+        if (after < 0 || after === 1 || n === rem) { sc.pending = { type: 'bust', score: 0, dbl: 0 }; scRender(); return; }
+        if (checkable(rem)) { sc.pending = { type: 'double', score: n }; scRender(); return; }
+        scSave({ player_id: turn, score: n, is_bust: false, darts_at_double: 0, is_checkout: false, darts_used: 3 });
+      }
+
+      function scBustBtn() {
+        if (sc.busy || sc.pending) { return; }
+        sc.pending = { type: 'bust', score: 0, dbl: 0 }; scRender();
+      }
+      function scDouble(v) {
+        var leg = scCurLeg(); var turn = scTurn(leg); var n = sc.pending.score;
+        scSave({ player_id: turn, score: n, is_bust: false, darts_at_double: v, is_checkout: false, darts_used: 3 });
+      }
+      function scConfirmBust() {
+        var leg = scCurLeg(); var turn = scTurn(leg);
+        scSave({ player_id: turn, score: 0, is_bust: true, darts_at_double: sc.pending.dbl || 0, is_checkout: false, darts_used: 3 });
+      }
+      function scConfirmCheckout() {
+        var leg = scCurLeg(); var turn = scTurn(leg); var p = sc.pending;
+        if (p.dbl > p.darts) { alert('Darts at a double cannot be more than darts used.'); return; }
+        scSave({ player_id: turn, score: p.score, is_bust: false, darts_at_double: p.dbl, is_checkout: true, darts_used: p.darts });
+      }
+
+      async function scSave(v) {
+        if (sc.busy) { return; }
+        sc.busy = true;
+        try {
+          var leg = scCurLeg();
+          v.leg_id = leg.id; v.match_id = sc.m.id; v.visit_number = scLegVisits(leg).length + 1;
+          var r = await sbClient.from('academy_live_visits').insert(v).select().single();
+          if (r.error) { alert('Error saving score: ' + r.error.message); sc.busy = false; return; }
+          sc.visits.push(r.data);
+          if (!v.is_bust && !v.is_checkout && v.score >= 171) { celebrate(v.score, mPlayer(v.player_id)); }
+          sc.pending = null; sc.input = ''; sc.msg = '';
+          if (v.is_checkout) {
+            var lr = await sbClient.from('academy_live_legs').update({ winner_id: v.player_id }).eq('id', leg.id);
+            if (lr.error) { alert('Error saving leg: ' + lr.error.message); }
+            leg.winner_id = v.player_id;
+            await scSyncLegs();
+          }
+        } catch (e) { alert('Error: ' + e.message); }
+        sc.busy = false;
+        scRender();
+      }
+
+      async function scSyncLegs() {
+        await sbClient.from('academy_live_matches').update({ p1_legs: scWins(sc.m.player1_id), p2_legs: scWins(sc.m.player2_id) }).eq('id', sc.m.id);
+      }
+
+      async function scBull(pid) {
+        if (sc.busy) { return; }
+        sc.busy = true;
+        var r = await sbClient.from('academy_live_legs').insert({ match_id: sc.m.id, leg_number: 1, starter_id: pid }).select().single();
+        sc.busy = false;
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        sc.legs.push(r.data);
+        scRender();
+      }
+
+      async function scNextLeg() {
+        if (sc.busy) { return; }
+        sc.busy = true;
+        var first = sc.legs[0].starter_id;
+        var num = sc.legs.length + 1;
+        var starter = num % 2 === 1 ? first : scOther(first);
+        var r = await sbClient.from('academy_live_legs').insert({ match_id: sc.m.id, leg_number: num, starter_id: starter }).select().single();
+        sc.busy = false;
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        sc.legs.push(r.data);
+        scRender();
+      }
+
+      async function scUndo() {
+        if (sc.busy) { return; }
+        if (sc.pending) { sc.pending = null; sc.input = ''; scRender(); return; }
+        if (!sc.visits.length) { alert('There is no score to edit yet.'); return; }
+        var last = sc.visits[sc.visits.length - 1];
+        var who = mPlayer(last.player_id);
+        if (!confirm('Delete the last score (' + who + ': ' + (last.is_bust ? 'bust' : last.score) + ') so it can be entered again?')) { return; }
+        sc.busy = true;
+        var r = await sbClient.from('academy_live_visits').delete().eq('id', last.id);
+        if (r.error) { alert('Error: ' + r.error.message); sc.busy = false; return; }
+        sc.visits.pop();
+        var leg = sc.legs.filter(function(l) { return l.id === last.leg_id; })[0];
+        if (leg && leg.winner_id) {
+          await sbClient.from('academy_live_legs').update({ winner_id: null }).eq('id', leg.id);
+          leg.winner_id = null;
+        }
+        // drop any later empty legs
+        while (sc.legs.length && sc.legs[sc.legs.length - 1].id !== last.leg_id && !scLegVisits(sc.legs[sc.legs.length - 1]).length) {
+          var gone = sc.legs.pop();
+          await sbClient.from('academy_live_legs').delete().eq('id', gone.id);
+        }
+        await scSyncLegs();
+        sc.pending = null; sc.input = ''; sc.msg = '';
+        sc.busy = false;
+        scRender();
+      }
+
+      function scManual() {
+        if (!confirm('Enter the final result by hand instead of using the scorer?')) { return; }
+        screenMode = 'match'; renderMatch(sc.m);
+      }
+
+      function scRenderDone() {
+        var m = sc.m;
+        var w1 = scWins(m.player1_id); var w2 = scWins(m.player2_id);
+        var winner = w1 > w2 ? m.player1_id : m.player2_id;
+        var s1 = scStats(m.player1_id); var s2 = scStats(m.player2_id);
+        var row = function(label, a, b) { return '<tr><td>' + a + '</td><th>' + label + '</th><td>' + b + '</td></tr>'; };
+        setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🏆</div><h2>' + esc(mPlayer(winner)) + ' wins ' + Math.max(w1, w2) + '-' + Math.min(w1, w2) + '</h2>' +
+          '<table class="res sc-stats"><tr><th>' + esc(mPlayer(m.player1_id)) + '</th><th></th><th>' + esc(mPlayer(m.player2_id)) + '</th></tr>' +
+          row('Legs', w1, w2) + row('Average', s1.avg.toFixed(2), s2.avg.toFixed(2)) +
+          row('Checkout %', s1.checkout_pct + '% (' + s1.checkouts + '/' + s1.double_darts + ')', s2.checkout_pct + '% (' + s2.checkouts + '/' + s2.double_darts + ')') +
+          row('Highest visit', s1.highest_visit, s2.highest_visit) + row('171+', s1.count_171_plus, s2.count_171_plus) +
+          row('100+ checkouts', s1.checkouts_100_plus, s2.checkouts_100_plus) + row('Breaks of throw', s1.breaks_of_throw, s2.breaks_of_throw) +
+          '</table><button class="btn hit" onclick="scFinish()">Confirm result</button>' +
+          '<button class="btn ghost" onclick="scUndo()">Edit last score</button></div>');
+      }
+
+      async function scFinish() {
+        if (sc.busy) { return; }
+        sc.busy = true;
+        var m = sc.m;
+        var w1 = scWins(m.player1_id); var w2 = scWins(m.player2_id);
+        var s1 = scStats(m.player1_id); var s2 = scStats(m.player2_id);
+        delete s1.last; delete s2.last;
+        var r = await sbClient.from('academy_live_matches').update({
+          p1_legs: w1, p2_legs: w2, winner_id: w1 > w2 ? m.player1_id : m.player2_id,
+          p1_stats: s1, p2_stats: s2, status: 'completed', finished_at: new Date().toISOString()
+        }).eq('id', m.id).eq('status', 'live');
+        sc.busy = false;
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        sc = null; shownMatchId = null; screenMode = 'boot';
+        loadAll();
+      }
+
+      function renderDone() {
+        var ordered = orderedPlayers();
+        var head = '<tr><th>Player</th>' + drills.map(function(d) { return '<th>' + esc(d.title) + '</th>'; }).join('') + '</tr>';
+        var body = ordered.map(function(b) {
+          return '<tr><td>' + esc(pName(b.profiles)) + '</td>' + drills.map(function(d) {
+            var r = getResult(b.player_id, d.id);
+            return '<td>' + (r ? r.total_score + ' <button class="mini" onclick="redoResult(' + r.id + ')">Redo</button>' : '-') + '</td>';
+          }).join('') + '</tr>';
+        }).join('');
+        var waiting = (session.status === 'matches' || matches.length) ? 'This board will pick up a match automatically when one is ready.' : 'Waiting for fixtures from the admin.';
+        setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🏆</div><h2>Drills complete</h2><div class="table-wrap"><table class="res">' + head + body + '</table></div><p class="muted">' + waiting + '</p></div>');
+      }
+      async function redoResult(id) {
+        if (!confirm('Delete this score so it can be played again?')) { return; }
+        var r = await sbClient.from('academy_live_drill_results').delete().eq('id', id);
+        if (r.error) { alert('Error: ' + r.error.message); return; }
+        loadAll();
+      }
+
+      /* ---------- Drill engine (same rules as the player drills page) ---------- */
+      var VALID_CHECKOUTS = [];
+      (function() {
+        var impossible = [159, 162, 163, 165, 166, 168, 169];
+        for (var n = 2; n <= 170; n++) { if (impossible.indexOf(n) === -1) { VALID_CHECKOUTS.push(n); } }
+      })();
+      function getRandomCheckout(min, max) {
+        var lo = min != null ? min : 2;
+        var hi = max != null ? max : 170;
+        var pool = VALID_CHECKOUTS.filter(function(n) { return n >= lo && n <= hi; });
+        if (!pool.length) { pool = VALID_CHECKOUTS; }
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+      function expandDrillSteps(rawTargets) {
+        var sorted = (rawTargets || []).slice().sort(function(a, b) { return a.sort_order - b.sort_order; });
+        var expanded = [];
+        sorted.forEach(function(t) {
+          if (t.entry_type === 'random_checkout') {
+            var rounds = t.repeat_count || 1;
+            for (var i = 0; i < rounds; i++) {
+              expanded.push(Object.assign({}, t, { target_name: 'Checkout: ' + getRandomCheckout(t.checkout_min, t.checkout_max), stepKey: t.id + '_r' + i }));
+            }
+          } else {
+            expanded.push(Object.assign({}, t, { stepKey: t.id }));
+          }
+        });
+        return expanded;
+      }
+
+      function startRun(drillId, playerId) {
+        var drill = drills.filter(function(d) { return d.id === drillId; })[0];
+        var bp = boardPlayers.filter(function(b) { return b.player_id === playerId; })[0];
+        if (!drill || !bp) { return; }
+        run = {
+          drill: drill, drillId: drillId, playerId: playerId, playerName: pName(bp.profiles),
+          steps: expandDrillSteps(drill.drill_targets), stepIndex: 0, answers: {},
+          gradeBands: drill.grade_bands || [], startingScore: drill.starting_score || 0,
+          stayUntilHit: !!drill.stay_until_hit, startTime: Date.now(), submitting: false
+        };
+        $('runOverlay').style.display = 'block';
+        renderRunStep();
+      }
+      function closeRun() { run = null; $('runOverlay').style.display = 'none'; loadAll(); }
+      function quitRun() {
+        if (!confirm('Leave this drill? Scores entered so far will be lost.')) { return; }
+        closeRun();
+      }
+
+      function runHead() {
+        return '<div class="run-top"><button class="icon-btn" onclick="quitRun()">✕</button><div><strong>' + esc(run.playerName) + '</strong><span class="sub">' + esc(run.drill.title) + '</span></div></div>';
+      }
+      function renderRunStep() {
+        var container = $('runContent');
+        var steps = run.steps;
+        var idx = run.stepIndex;
+        var currentSubtitle = null;
+        for (var i = Math.min(idx, steps.length - 1); i >= 0; i--) {
+          if (steps[i].is_subtitle) { currentSubtitle = steps[i]; break; }
+        }
+        var banner = '';
+        if (currentSubtitle) {
+          banner = '<div class="banner">' + esc(currentSubtitle.target_name) + (currentSubtitle.description ? '<div class="banner-sub">' + currentSubtitle.description + '</div>' : '') + '</div>';
+        } else if (run.drill.description) {
+          banner = '<div class="banner light">' + run.drill.description + '</div>';
+        }
+        if (idx >= steps.length) {
+          container.innerHTML = runHead() + banner +
+            '<div class="center-block"><p class="big-msg">All done. Submit this attempt?</p>' +
+            '<button class="btn go" id="runSubmit" onclick="submitRun()">Submit attempt</button>' +
+            (idx > 0 ? '<button class="btn ghost" onclick="runBack()">Back</button>' : '') + '</div>';
+          return;
+        }
+        var step = steps[idx];
+        var progress = '<div class="progress">Step ' + (idx + 1) + ' of ' + steps.length + '</div>';
+        var backBtn = idx > 0 ? '<button class="btn ghost" onclick="runBack()">Back</button>' : '';
+        if (step.is_subtitle) {
+          container.innerHTML = runHead() + progress +
+            '<div class="q">' + esc(step.target_name) + '</div>' +
+            (step.description ? '<p class="desc">' + step.description + '</p>' : '') +
+            '<button class="btn go" onclick="runNext()">Continue</button>' + backBtn;
+          return;
+        }
+        var q = '<div class="q">' + esc(step.target_name) + '</div>';
+        if (step.entry_type === 'manual') {
+          if (run.stayUntilHit) {
+            var logged = run.answers[step.stepKey] || [];
+            var log = logged.length ? '<div class="log"><div class="log-h">Logged attempts (' + logged.length + ')</div>' + logged.map(function(a, i) { return '<div>' + (i + 1) + '. ' + a.points + ' pts</div>'; }).join('') + '</div>' : '';
+            container.innerHTML = runHead() + banner + progress + q + log +
+              '<input type="number" step="any" inputmode="decimal" id="runInput" data-manual="true" placeholder="Enter score" class="run-input" />' +
+              '<button class="btn go" onclick="logManual()">Log attempt</button>' +
+              (logged.length ? '<button class="btn hit" onclick="advanceHit()">Got it — next target</button>' : '') + backBtn;
+            return;
+          }
+          var existing = run.answers[step.stepKey] ? run.answers[step.stepKey].points : '';
+          container.innerHTML = runHead() + banner + progress + q +
+            '<input type="number" step="any" inputmode="decimal" id="runInput" data-manual="true" value="' + existing + '" placeholder="Enter score" class="run-input" />' +
+            '<button class="btn go" onclick="runNext()">Continue</button>' + backBtn;
+          return;
+        }
+        var options = (step.drill_score_options || []).slice().sort(function(a, b) { return a.sort_order - b.sort_order; });
+        if (run.stayUntilHit) {
+          var loggedA = run.answers[step.stepKey] || [];
+          var logA = loggedA.length ? '<div class="log"><div class="log-h">Logged attempts (' + loggedA.length + ')</div>' + loggedA.map(function(a, i) { return '<div>' + (i + 1) + '. ' + esc(a.label) + ' — ' + a.points + ' pts</div>'; }).join('') + '</div>' : '';
+          var optsA = options.map(function(o, oi) {
+            return '<button class="opt" onclick="logOption(' + oi + ')"><span>' + esc(o.label) + '</span><span class="pts">' + o.points + ' pts</span></button>';
+          }).join('');
+          container.innerHTML = runHead() + banner + progress + q + logA + optsA +
+            (loggedA.length ? '<button class="btn hit" onclick="advanceHit()">Got it — next target</button>' : '') + backBtn;
+          return;
+        }
+        var selected = run.answers[step.stepKey] ? String(run.answers[step.stepKey].score_option_id) : '';
+        var opts = options.map(function(o, oi) {
+          var isSel = String(o.id) === selected;
+          return '<button class="opt' + (isSel ? ' sel' : '') + '" onclick="pickOption(' + oi + ')"><span>' + esc(o.label) + '</span><span class="pts">' + o.points + ' pts' + (isSel ? ' ✓' : '') + '</span></button>';
+        }).join('');
+        container.innerHTML = runHead() + banner + progress + q + opts + backBtn;
+      }
+      function curOptions() {
+        var step = run.steps[run.stepIndex];
+        return (step.drill_score_options || []).slice().sort(function(a, b) { return a.sort_order - b.sort_order; });
+      }
+      function pickOption(oi) {
+        var step = run.steps[run.stepIndex];
+        var o = curOptions()[oi];
+        run.answers[step.stepKey] = { target_id: step.id, score_option_id: o.id, points: Number(o.points) };
+        run.stepIndex++;
+        renderRunStep();
+      }
+      function logOption(oi) {
+        var step = run.steps[run.stepIndex];
+        var o = curOptions()[oi];
+        if (!Array.isArray(run.answers[step.stepKey])) { run.answers[step.stepKey] = []; }
+        run.answers[step.stepKey].push({ target_id: step.id, score_option_id: o.id, points: Number(o.points), label: o.label });
+        renderRunStep();
+      }
+      function logManual() {
+        var step = run.steps[run.stepIndex];
+        var input = $('runInput');
+        if (!input.value) { alert('Please enter a score before logging.'); return; }
+        var points = parseFloat(input.value);
+        if (isNaN(points)) { alert('Please enter a valid number.'); return; }
+        if (!Array.isArray(run.answers[step.stepKey])) { run.answers[step.stepKey] = []; }
+        run.answers[step.stepKey].push({ target_id: step.id, score_option_id: null, points: points });
+        renderRunStep();
+      }
+      function advanceHit() { run.stepIndex++; renderRunStep(); }
+      function runNext() {
+        var step = run.steps[run.stepIndex];
+        if (!step.is_subtitle) {
+          var input = $('runInput');
+          if (input) {
+            if (input.value === '') { alert('Please enter a score before continuing.'); return; }
+            var points = parseFloat(input.value);
+            if (isNaN(points)) { alert('Please enter a valid number.'); return; }
+            run.answers[step.stepKey] = { target_id: step.id, score_option_id: null, points: points };
+          }
+        }
+        run.stepIndex++;
+        renderRunStep();
+      }
+      function runBack() { run.stepIndex--; renderRunStep(); }
+
+      async function submitRun() {
+        if (run.submitting) { return; }
+        run.submitting = true;
+        var btn = $('runSubmit');
+        if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+        var entries = [];
+        Object.keys(run.answers).forEach(function(k) {
+          var v = run.answers[k];
+          if (Array.isArray(v)) { entries = entries.concat(v); } else { entries.push(v); }
+        });
+        var total = (run.startingScore || 0) + entries.reduce(function(s, e) { return s + e.points; }, 0);
+        var seconds = Math.round((Date.now() - run.startTime) / 1000);
+        var grade = null;
+        (run.gradeBands || []).forEach(function(gb) { if (total >= gb.min) { grade = gb.label; } });
+        var up = await sbClient.from('academy_live_drill_results').upsert([{
+          session_id: session.id, player_id: run.playerId, drill_id: run.drillId, board_number: boardNumber,
+          total_score: total, detail: { answers: entries, time_taken_seconds: seconds, grade: grade }
+        }], { onConflict: 'session_id,player_id,drill_id' });
+        if (up.error) {
+          run.submitting = false;
+          if (btn) { btn.disabled = false; btn.textContent = 'Submit attempt'; }
+          alert('Could not save the score: ' + up.error.message + '\nCheck the connection and try again. Your answers are still here.');
+          return;
+        }
+        var info = await bonusInfo(run.drillId, run.playerId, total);
+        var all = drills.every(function(d) { return d.id === run.drillId || hasResult(run.playerId, d.id); });
+        if (all) {
+          await sbClient.from('academy_live_board_players').update({ drills_done: true }).eq('session_id', session.id).eq('player_id', run.playerId);
+        }
+        showRunResult(total, grade, info);
+      }
+
+      async function bonusInfo(drillId, playerId, total) {
+        try {
+          var sr = await sbClient.from('academy_live_sessions').select('id').eq('academy_league_id', session.academy_league_id).neq('id', session.id);
+          var ids = (sr.data || []).map(function(s) { return s.id; });
+          if (!ids.length) { return { type: 'first' }; }
+          var rr = await sbClient.from('academy_live_drill_results').select('player_id, total_score').eq('drill_id', drillId).in('session_id', ids);
+          var rows = rr.data || [];
+          if (!rows.length) { return { type: 'first' }; }
+          var groupRecord = Math.max.apply(null, rows.map(function(r) { return Number(r.total_score); }));
+          var mine = rows.filter(function(r) { return r.player_id === playerId; }).map(function(r) { return Number(r.total_score); });
+          var ownBest = mine.length ? Math.max.apply(null, mine) : null;
+          if (total > groupRecord) { return { type: 'group', points: cfg.drill_beat_group, record: groupRecord }; }
+          if (ownBest != null && total > ownBest) { return { type: 'own', points: cfg.drill_beat_own, best: ownBest }; }
+          return { type: 'none', best: ownBest, record: groupRecord };
+        } catch (e) { return { type: 'unknown' }; }
+      }
+
+      function showRunResult(total, grade, info) {
+        var bonusHtml = '';
+        if (info.type === 'group') { bonusHtml = '<div class="bonus gold">🏅 New group record! +' + info.points + ' bonus points</div>'; }
+        else if (info.type === 'own') { bonusHtml = '<div class="bonus green">⭐ Personal best! +' + info.points + ' bonus points</div>'; }
+        else if (info.type === 'first') { bonusHtml = '<div class="bonus">First time this drill is played in this group. The top score on the night gets +' + cfg.drill_first_best + ' bonus points.</div>'; }
+        else if (info.type === 'none') { bonusHtml = '<div class="bonus">Previous best ' + (info.best != null ? info.best : '-') + ' · Group record ' + info.record + '</div>'; }
+        $('runContent').innerHTML = runHead().replace('onclick="quitRun()"', 'onclick="closeRun()"') +
+          '<div class="center-block"><div class="trophy">🏆</div><p class="score-big">' + total + '</p>' +
+          (grade ? '<p class="grade">Grade: ' + esc(grade) + '</p>' : '') + bonusHtml +
+          '<button class="btn go" onclick="closeRun()">Continue</button></div>';
+      }
+
+      window.addEventListener('load', init);
+    </script>
+  </body>
+</html>
