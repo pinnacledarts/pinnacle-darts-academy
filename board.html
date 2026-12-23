@@ -550,7 +550,7 @@
       function celebrate(score, who) {
         var old = document.getElementById('cele'); if (old) { old.remove(); }
         var d = document.createElement('div'); d.id = 'cele'; d.className = 'cele';
-        var colours = ['#4dd88a', '#ffe27a', '#ff6b6b', '#6bb8ff', '#ffffff', '#ff9ff3'];
+        var colours = ['#e4be61', '#f6f3eb', '#ffe27a', '#b8923a', '#ffffff', '#ff6b6b'];
         var conf = '';
         for (var i = 0; i < 70; i++) {
           conf += '<i class="conf" style="left:' + (Math.random() * 100) + '%;background:' + colours[i % colours.length] + ';animation-delay:' + (Math.random() * 0.6) + 's;animation-duration:' + (1.6 + Math.random() * 1.4) + 's;--rot:' + Math.round(Math.random() * 720 - 360) + 'deg;--dx:' + Math.round(Math.random() * 160 - 80) + 'px"></i>';
