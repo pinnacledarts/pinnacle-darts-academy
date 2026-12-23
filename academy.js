@@ -3,6 +3,7 @@
   var cfg = window.PD_CONFIG || {};
   var client = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   window.sbClient = client;
+  [['icon', 'favicon.ico', ''], ['icon', 'favicon-32.png', 'image/png'], ['apple-touch-icon', 'apple-touch-icon.png', '']].forEach(function (i) { var l = document.createElement('link'); l.rel = i[0]; l.href = i[1]; if (i[2]) { l.type = i[2]; } document.head.appendChild(l); });
 
   // First name + initial of surname, e.g. "John Smith" -> "John S."
   function displayName(fullName, username) {
