@@ -283,7 +283,7 @@
           return '<button class="card" onclick="openBoard(' + n + ')"><div class="bn"><span>Board ' + n + '</span><span class="tag live">Live</span></div>' +
             '<div class="mrow"><span>' + esc(nm(m.player1_id)) + '<span class="rem">' + st.rem[m.player1_id] + '</span></span><span class="legs">' + st.w1 + '</span></div>' +
             '<div class="mrow"><span>' + esc(nm(m.player2_id)) + '<span class="rem">' + st.rem[m.player2_id] + '</span></span><span class="legs">' + st.w2 + '</span></div>' +
-            '<div class="small">Tap to watch · First to ' + m.legs_to_win + ' · ' + m.start_score + '</div></button>';
+            '<div class="small">Tap to watch · First to ' + m.legs_to_win + ' · ' + m.start_score + (m.marker_id ? ' · Marker: ' + esc(nm(m.marker_id)) : '') + '</div></button>';
         }
         var bp = boardPlayers.filter(function(x) { return x.board_number === n; });
         if (bp.length) {
@@ -323,7 +323,7 @@
           return '<div class="pcard' + (on ? ' on' : '') + '"><div class="throwing">' + (on ? 'Throwing' : '') + '</div><div class="pname">' + esc(nm(pid)) + '</div><div class="plegs">Legs ' + (i === 0 ? st.w1 : st.w2) + '</div>' +
             '<div class="prem">' + st.rem[pid] + '</div><div class="psub">Avg ' + st.stats[pid].avg.toFixed(1) + ' · Last ' + st.stats[pid].last + '</div></div>';
         }).join('');
-        h += '<div class="small" style="text-align:center;margin:0 0 10px;">Round ' + m.round + ' · First to ' + m.legs_to_win + ' · ' + m.start_score + (st.legNo ? ' · Leg ' + st.legNo : '') + '</div>';
+        h += '<div class="small" style="text-align:center;margin:0 0 10px;">Round ' + m.round + ' · First to ' + m.legs_to_win + ' · ' + m.start_score + (st.legNo ? ' · Leg ' + st.legNo : '') + (m.marker_id ? ' · Marker: ' + esc(nm(m.marker_id)) : '') + '</div>';
         h += '<div class="score-wrap">' + cards + '</div>';
         var vs = visitsOf(m).slice().reverse().slice(0, 8);
         h += '<h2>Latest scores</h2>' + (vs.length ? '<div class="visits">' + vs.map(function(v) {
