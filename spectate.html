@@ -11,7 +11,7 @@
     <style>
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
       body { margin: 0; font-family: Arial, sans-serif; background: var(--bg); color: var(--cream); min-height: 100vh; }
-      #app { max-width: 900px; margin: 0 auto; padding: 14px 16px 50px; }
+      #app { width: 100%; max-width: 900px; margin: 0 auto; padding: 14px 16px 50px; }
       .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0 14px; }
       .top h1 { font-size: 1.15em; margin: 0; color: var(--gold); }
       .top .sub { color: var(--muted); font-size: 0.85em; margin-top: 3px; }
@@ -20,7 +20,7 @@
       .back { background: var(--panel); border: 1px solid var(--border); color: var(--cream); border-radius: 12px; padding: 10px 14px; font-size: 0.95em; cursor: pointer; }
       .home { display: inline-block; color: var(--muted); text-decoration: none; font-size: 0.9em; margin-bottom: 4px; }
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-      .card { background: var(--panel); color: var(--cream); border-radius: 16px; padding: 14px 16px; text-align: left; border: 1px solid var(--gold); font-family: Arial, sans-serif; width: 100%; cursor: pointer; }
+      .card { background: var(--panel); color: var(--cream); border-radius: 16px; padding: 14px 16px; text-align: left; border: 1px solid var(--gold); font-family: Arial, sans-serif; font-size: 1em; width: 100%; cursor: pointer; }
       .card.idle { border-color: var(--border); color: var(--muted); cursor: default; }
       .card .bn { display: flex; justify-content: space-between; align-items: center; font-weight: bold; margin-bottom: 8px; }
       .tag { font-size: 0.7em; letter-spacing: 1px; text-transform: uppercase; padding: 3px 8px; border-radius: 20px; background: #2a2b2e; color: var(--muted); }
@@ -49,6 +49,23 @@
       .visits div { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #2a2b2e; font-size: 0.95em; }
       .visits div:last-child { border-bottom: none; }
       .visits .big { color: var(--gold); font-weight: bold; }
+      .sum { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 8px; }
+      .sum .row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #2a2b2e; font-size: 0.95em; }
+      .sum .row:last-child { border-bottom: none; }
+      .sum .row span:first-child { color: var(--muted); }
+      .sum .row span:last-child { text-align: right; }
+      .sum .row span.stage:last-child { color: var(--gold); font-weight: bold; }
+      .dl { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px; margin-bottom: 10px; }
+      .dl .dh { color: var(--gold); font-weight: bold; padding: 10px 0 4px; }
+      .dl div.r { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #2a2b2e; font-size: 0.95em; }
+      .dl div.r:last-child { border-bottom: none; }
+      .ok { color: var(--gold); }
+      @media (min-width: 900px) {
+        #app { max-width: 1280px; font-size: 1.3em; padding: 24px 32px 70px; }
+        .grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+        .prem { font-size: 5em; }
+        .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+      }
       .cele { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; overflow: hidden; background: radial-gradient(circle, rgba(228, 190, 97, 0.35), rgba(0, 0, 0, 0.85)); animation: celeFade 3s ease forwards; }
       .cele-score { font-size: clamp(90px, 30vw, 260px); font-weight: 900; color: #ffffff; line-height: 1; text-shadow: 0 0 40px #e4be61, 0 0 90px #e4be61; animation: celePop 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
       .cele-sub { font-size: 1.5em; letter-spacing: 3px; text-transform: uppercase; color: #e4be61; margin-top: 10px; animation: celeUp 0.6s 0.25s both; text-align: center; }
@@ -76,6 +93,9 @@
       var legs = [];
       var visits = [];
       var names = {};
+      var drillNames = {};
+      var drillRes = [];
+      var attendees = [];
       var view = 'list';
       var selBoard = null;
       var seen = {};
@@ -140,6 +160,17 @@
               sb.from('academy_live_matches').select('*').eq('session_id', sessionId).order('id'),
               sb.rpc('live_names', { p_session: sessionId })
             ]);
+            var s0 = curSession();
+            var ids = (s0 && s0.drill_ids) || [];
+            if (ids.length) {
+              var dr = await sb.from('drills').select('id, title').in('id', ids);
+              (dr.data || []).forEach(function(d) { drillNames[d.id] = d.title; });
+            }
+            var ex = await Promise.all([
+              sb.from('academy_live_drill_results').select('player_id, drill_id, total_score').eq('session_id', sessionId),
+              sb.from('academy_live_attendees').select('player_id').eq('session_id', sessionId)
+            ]);
+            drillRes = ex[0].data || []; attendees = ex[1].data || [];
             boards = res[0].data || []; boardPlayers = res[1].data || []; matches = res[2].data || [];
             (res[3].data || []).forEach(function(p) { names[p.id] = p; });
             var liveIds = matches.filter(function(m) { return m.status === 'live'; }).map(function(m) { return m.id; });
@@ -191,6 +222,55 @@
       function backToList() { view = 'list'; selBoard = null; render(); }
       function backToSessions() { sessionId = null; view = 'list'; selBoard = null; render(); }
 
+      var STAGES = { checkin: 'Check-in', drills: 'Drills', matches: 'Matches' };
+      function drillTitle(id) { return drillNames[id] || 'Drill'; }
+      function summaryHtml(s) {
+        var ids = s.drill_ids || [];
+        var done = matches.filter(function(m) { return m.status === 'completed'; }).length;
+        var live = matches.filter(function(m) { return m.status === 'live'; }).length;
+        var row = function(a, b) { return '<div class="row"><span>' + a + '</span><span>' + b + '</span></div>'; };
+        return '<h2>Session summary</h2><div class="sum">' +
+          row('Stage', '<span class="stage">' + esc(STAGES[s.status] || s.status) + '</span>') +
+          row('Group', esc(groupName(s.academy_league_id))) +
+          row('Date', esc(fmtDate(s.session_date))) +
+          row('Players checked in', attendees.length) +
+          row('Boards', s.num_boards || boards.length) +
+          row('Drills tonight', ids.length ? ids.map(function(i) { return esc(drillTitle(i)); }).join('<br>') : 'None') +
+          row('Match format', 'First to ' + s.legs_to_win + ' &middot; ' + s.start_score) +
+          row('Matches', done + ' finished' + (live ? ', ' + live + ' live' : '') + ' of ' + matches.length) + '</div>';
+      }
+      function fixturesHtml() {
+        var q = matches.filter(function(m) { return m.status !== 'completed'; }).sort(function(a, b) { return (a.round - b.round) || (a.id - b.id); });
+        if (!q.length) { return ''; }
+        return '<h2>Fixtures</h2><div class="res">' + q.map(function(m) {
+          return '<div><span>R' + m.round + ' &middot; ' + esc(nm(m.player1_id)) + ' v ' + esc(nm(m.player2_id)) + '</span><span class="' + (m.status === 'live' ? 'ok' : '') + '">' + (m.status === 'live' ? 'Live &middot; Board ' + m.board_number : 'Upcoming') + '</span></div>';
+        }).join('') + '</div>';
+      }
+      function drillScoresHtml(s) {
+        var ids = s.drill_ids || [];
+        if (!ids.length || !drillRes.length) { return ''; }
+        var h = '<h2>Drill scores</h2>';
+        ids.forEach(function(id) {
+          var rows = drillRes.filter(function(r) { return r.drill_id === id; }).sort(function(a, b) { return Number(b.total_score) - Number(a.total_score); });
+          if (!rows.length) { return; }
+          h += '<div class="dl"><div class="dh">' + esc(drillTitle(id)) + '</div>' + rows.map(function(r, i) { return '<div class="r"><span>' + (i + 1) + '. ' + esc(nm(r.player_id)) + '</span><strong>' + esc(r.total_score) + '</strong></div>'; }).join('') + '</div>';
+        });
+        return h;
+      }
+      function drillBoardHtml(bpl, s) {
+        var ids = s.drill_ids || [];
+        var h = '<div class="small" style="text-align:center;margin:0 0 10px;">Drills &middot; ' + (ids.length ? ids.map(function(i) { return esc(drillTitle(i)); }).join(', ') : 'none chosen') + '</div>';
+        h += '<div class="score-wrap">' + bpl.map(function(bp) {
+          var mine = drillRes.filter(function(r) { return r.player_id === bp.player_id; });
+          var lines = ids.map(function(i) {
+            var r = mine.filter(function(x) { return x.drill_id === i; })[0];
+            return '<div class="psub">' + esc(drillTitle(i)) + ': ' + (r ? '<strong style="color:var(--gold)">' + esc(r.total_score) + '</strong>' : '-') + '</div>';
+          }).join('');
+          return '<div class="pcard' + (bp.drills_done ? '' : ' on') + '"><div class="throwing">' + (bp.drills_done ? '' : 'Throwing') + '</div><div class="pname">' + esc(nm(bp.player_id)) + '</div><div class="plegs">' + (bp.drills_done ? 'Drills complete \u2713' : 'Doing drills') + '</div><div style="margin-top:8px;">' + lines + '</div></div>';
+        }).join('') + '</div>';
+        return h;
+      }
+
       function topHtml(title, sub, backFn, backLabel) {
         return '<a class="home" href="index.html">&larr; Home</a><div class="top"><div><h1><span class="live-dot"></span>' + esc(title) + '</h1><div class="sub">' + esc(sub) + '</div></div>' + (backFn ? '<button class="back" onclick="' + backFn + '">' + backLabel + '</button>' : '') + '</div>';
       }
@@ -207,7 +287,7 @@
         }
         var bp = boardPlayers.filter(function(x) { return x.board_number === n; });
         if (bp.length) {
-          return '<div class="card idle"><div class="bn"><span>Board ' + n + '</span><span class="tag drill">Drills</span></div><div class="small">' + bp.map(function(x) { return esc(nm(x.player_id)); }).join(', ') + '</div></div>';
+          return '<button class="card" onclick="openBoard(' + n + ')"><div class="bn"><span>Board ' + n + '</span><span class="tag drill">Drills</span></div><div class="small">' + bp.map(function(x) { return esc(nm(x.player_id)) + (x.drills_done ? ' <span class="ok">&#10003;</span>' : ''); }).join(', ') + '</div><div class="small">Tap to watch</div></button>';
         }
         return '<div class="card idle"><div class="bn"><span>Board ' + n + '</span><span class="tag">Free</span></div><div class="small">Waiting for the next match</div></div>';
       }
@@ -215,8 +295,11 @@
       function listHtml() {
         var s = curSession();
         var h = topHtml('Live scores', groupName(s.academy_league_id) + ' · ' + fmtDate(s.session_date), openSessions.length > 1 ? 'backToSessions()' : '', 'Sessions');
-        if (s.status === 'checkin') { h += '<div class="msg">Players are checking in. The boards will appear when the session starts.</div>'; return h; }
-        h += '<div class="grid">' + boards.map(boardCard).join('') + '</div>';
+        if (s.status === 'checkin') { return h + summaryHtml(s) + '<div class="msg">Players are checking in. The boards will appear when the session starts.</div>'; }
+        h += summaryHtml(s);
+        h += '<h2>Boards</h2><div class="grid">' + boards.map(boardCard).join('') + '</div>';
+        h += fixturesHtml();
+        h += drillScoresHtml(s);
         var done = matches.filter(function(m) { return m.status === 'completed'; }).sort(function(a, b) { return b.id - a.id; });
         h += '<h2>Results (' + done.length + ')</h2>';
         h += done.length ? '<div class="res">' + done.map(function(m) {
@@ -229,6 +312,10 @@
         var s = curSession();
         var m = matches.filter(function(x) { return x.status === 'live' && x.board_number === selBoard; })[0];
         var h = topHtml('Board ' + selBoard, groupName(s.academy_league_id), 'backToList()', 'All boards');
+        if (!m) {
+          var bpl = boardPlayers.filter(function(x) { return x.board_number === selBoard; });
+          if (bpl.length) { return h + drillBoardHtml(bpl, s); }
+        }
         if (!m) { return h + '<div class="msg">There is no match on this board right now.<br>It will appear here as soon as the next game starts.</div>'; }
         var st = liveState(m);
         var cards = [m.player1_id, m.player2_id].map(function(pid, i) {
