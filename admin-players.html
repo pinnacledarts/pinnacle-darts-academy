@@ -99,7 +99,7 @@
           '<label>Phone</label><input class="inp" id="ePhone" type="tel" value="' + esc(p.phone) + '">' +
           '<label>Hometown</label><input class="inp" id="eTown" value="' + esc(p.hometown) + '">' +
           '<label>Starter average</label><input class="inp" id="eAvg" type="number" step="0.01" inputmode="decimal" value="' + esc(p.starter_average) + '">' +
-          '<label>Group</label><select class="inp" id="eGroup">' + opts + '</select>' +
+          '<label>Group</label><div class="inp" style="color:var(--muted);">' + esc(groupName(cur) || 'No group') + ' (change it in Groups &amp; sponsors)</div>' +
           '<label class="tog"><input type="checkbox" id="eAdmin"' + (p.is_admin ? ' checked' : '') + (p.id === me ? ' disabled' : '') + '> Administrator' + (p.id === me ? ' (you)' : '') + '</label>' +
           '<div class="actions"><button class="btn-sm solid" onclick="save()">Save</button><button class="btn-sm line" onclick="closeEd()">Close</button></div></div>';
       }
@@ -118,7 +118,7 @@
         var r = await sbClient.from('profiles').update(patch).eq('id', p.id).select('id');
         if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
         if (!r.data || !r.data.length) { flash('err', 'Nothing changed. Supabase blocked the update (permissions on the profiles table).'); return; }
-        var g = $('eGroup').value ? Number($('eGroup').value) : null;
+        var g = links[p.id] || null;
         if ((links[p.id] || null) !== g) {
           var d = await sbClient.from('academy_league_players').delete().eq('player_id', p.id);
           if (d.error) { flash('err', 'Details saved, but the group change failed: ' + d.error.message); return; }
