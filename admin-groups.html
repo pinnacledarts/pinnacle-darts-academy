@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Groups | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .search, .inp { width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; }
+      .search { margin-bottom: 14px; }
+      .search:focus, .inp:focus { border-color: var(--gold); outline: none; }
+      .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+      .tabs button { flex: 1; padding: 13px 0; font: inherit; font-size: 15px; font-weight: bold; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+      .tabs button.on { color: #111213; background: var(--gold); border-color: var(--gold); }
+      .sub { margin: 22px 0 8px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); font-weight: bold; }
+      .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #2a2b2e; font-size: 15px; }
+      .row:last-child { border-bottom: 0; }
+      .row img { height: 44px; max-width: 120px; object-fit: contain; border-radius: 6px; background: #0c0d0e; }
+      .x { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+      .x:hover { border-color: #e65a50; color: #ff9d94; }
+      .inline { display: flex; gap: 8px; }
+      .inline .inp { flex: 1; }
+      .req { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .req h3 { margin: 0; font-size: 16px; color: var(--cream); }
+      .req .em { color: var(--muted); font-size: 13px; }
+      .ed { background: var(--panel); border: 1px solid var(--gold); border-radius: 22px; padding: 22px 20px; margin-bottom: 24px; }
+      .ed h2 { margin: 0 0 4px; }
+      .ed label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+      .ed .actions { display: flex; gap: 10px; margin-top: 18px; }
+      .ed label.tog { color: var(--cream); display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; }
+      .tog input { width: 22px; height: 22px; accent-color: #e4be61; }
+      .msg { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: none; }
+      .msg.err { display: block; background: rgba(230,90,80,0.12); color: #ff9d94; border: 1px solid rgba(230,90,80,0.4); }
+      .msg.ok { display: block; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold); }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="admin.html">&larr; Back to Admin</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Admin</span>
+        <h1>Groups &amp; sponsors</h1>
+      </section>
+      <div class="msg" id="msg"></div>
+      <div class="tabs">
+        <button type="button" id="tabGroups" class="on">Groups</button>
+        <button type="button" id="tabEnq">Enquiries <span id="en"></span></button>
+      </div>
+      <div id="view"><p class="empty">Loading...</p></div>
+    </main>
+    <script>
+      var groups = [], links = [], players = [], sponsors = [], divEnq = [], plEnq = [], sel = null, tab = 'groups';
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function nameOf(p) { return p.full_name || p.username || 'Unknown'; }
+      function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
+      function pById(id) { return players.filter(function(p) { return p.id === id; })[0]; }
+      function gById(id) { return groups.filter(function(g) { return g.id === id; })[0]; }
+      function fmt(d) { return d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+
+      async function load() {
+        var res = await Promise.all([
+          sbClient.from('academy_leagues').select('*').order('name'),
+          sbClient.from('academy_league_players').select('player_id, academy_league_id'),
+          sbClient.from('profiles').select('id, full_name, username').in('access', ['academy', 'both']).eq('access_status', 'approved').order('full_name'),
+          sbClient.from('academy_league_sponsors').select('*'),
+          sbClient.from('division_sponsor_enquiries').select('*').order('id', { ascending: false }),
+          sbClient.from('sponsor_enquiries').select('*').order('id', { ascending: false })
+        ]);
+        if (res[0].error) { flash('err', 'Could not load groups: ' + res[0].error.message); return; }
+        groups = res[0].data || []; links = res[1].data || [];
+        players = (res[2].data || []).filter(function(p) { return !/^bye$/i.test((p.full_name || '').trim()) && !/^bye$/i.test((p.username || '').trim()); });
+        sponsors = res[3].data || []; divEnq = res[4].data || []; plEnq = res[5].data || [];
+        var n = divEnq.length + plEnq.length; $('en').textContent = n ? '(' + n + ')' : '';
+        render();
+      }
+
+      function render() {
+        $('tabGroups').classList.toggle('on', tab === 'groups');
+        $('tabEnq').classList.toggle('on', tab === 'enq');
+        if (tab === 'enq') { renderEnq(); return; }
+        if (sel && gById(sel)) { renderGroup(); return; }
+        sel = null;
+        var h = '<div class="ed" style="border-color:var(--border);"><h2 style="font-size:18px;">New group</h2><div class="inline" style="margin-top:10px;"><input class="inp" id="newName" placeholder="Group or division name"><button class="btn-sm solid" style="flex:0 0 90px;" onclick="createGroup()">Add</button></div></div>';
+        h += groups.length ? groups.map(function(g) {
+          var c = links.filter(function(l) { return l.academy_league_id === g.id; }).length;
+          return '<div class="req" onclick="openGroup(' + g.id + ')"><div><h3>' + esc(g.name) + '</h3><div class="em">' + c + ' player' + (c === 1 ? '' : 's') + ' &middot; ' + esc(g.status || '') + '</div></div><span class="em">&rsaquo;</span></div>';
+        }).join('') : '<p class="empty">No groups yet.</p>';
+        $('view').innerHTML = h;
+      }
+
+      async function createGroup() {
+        var name = $('newName').value.trim(); if (!name) { return; }
+        var r = await sbClient.from('academy_leagues').insert([{ name: name, status: 'active' }]);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        flash('ok', 'Group added.'); load();
+      }
+      function openGroup(id) { sel = id; render(); window.scrollTo(0, 0); }
+      function closeGroup() { sel = null; render(); }
+
+      function renderGroup() {
+        var g = gById(sel);
+        var inGroup = links.filter(function(l) { return l.academy_league_id === sel; }).map(function(l) { return pById(l.player_id); }).filter(Boolean).sort(function(a, b) { return nameOf(a) < nameOf(b) ? -1 : 1; });
+        var taken = {}; links.forEach(function(l) { taken[l.player_id] = l.academy_league_id; });
+        var addable = players.filter(function(p) { return taken[p.id] !== sel; });
+        var addOpts = '<option value="">Choose a player...</option>' + addable.map(function(p) {
+          var other = taken[p.id] ? ' (now in ' + esc((gById(taken[p.id]) || {}).name || 'another group') + ')' : '';
+          return '<option value="' + p.id + '">' + esc(nameOf(p)) + other + '</option>';
+        }).join('');
+        var sp = sponsors.filter(function(x) { return x.academy_league_id === sel; });
+        var h = '<div class="ed"><h2>' + esc(g.name) + '</h2>' +
+          '<label>Name</label><input class="inp" id="gName" value="' + esc(g.name) + '">' +
+          '<label>Status</label><select class="inp" id="gStatus"><option value="active"' + (g.status === 'active' ? ' selected' : '') + '>Active</option><option value="finished"' + (g.status !== 'active' ? ' selected' : '') + '>Finished (hidden)</option></select>' +
+          '<div class="actions"><button class="btn-sm solid" onclick="saveGroup()">Save</button><button class="btn-sm line" onclick="closeGroup()">Back to groups</button></div>' +
+          '<div class="sub">Players (' + inGroup.length + ')</div>' +
+          (inGroup.length ? inGroup.map(function(p) { return '<div class="row"><span>' + esc(nameOf(p)) + '</span><button class="x" onclick="removePlayer(\'' + p.id + '\')">Remove</button></div>'; }).join('') : '<p class="empty" style="padding:6px 0;">No players yet.</p>') +
+          '<div class="inline" style="margin-top:12px;"><select class="inp" id="addP">' + addOpts + '</select><button class="btn-sm solid" style="flex:0 0 90px;" onclick="addPlayer()">Add</button></div>' +
+          '<div class="sub">Sponsor logos</div>' +
+          (sp.length ? sp.map(function(x) { return '<div class="row"><span style="display:flex;align-items:center;gap:12px;"><img src="' + esc(x.logo_url) + '" alt="">' + esc(x.sponsor_name || '') + '</span><button class="x" onclick="removeSponsor(' + x.id + ')">Remove</button></div>'; }).join('') : '<p class="empty" style="padding:6px 0;">No sponsors yet.</p>') +
+          '<label>Sponsor name</label><input class="inp" id="spName">' +
+          '<label>Logo image</label><input class="inp" id="spFile" type="file" accept="image/*">' +
+          '<div class="actions"><button class="btn-sm solid" onclick="addSponsor()">Add sponsor</button></div></div>';
+        $('view').innerHTML = h;
+      }
+
+      async function saveGroup() {
+        var name = $('gName').value.trim(); if (!name) { flash('err', 'Name cannot be empty.'); return; }
+        var r = await sbClient.from('academy_leagues').update({ name: name, status: $('gStatus').value }).eq('id', sel).select('id');
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        if (!r.data || !r.data.length) { flash('err', 'Nothing changed. Supabase blocked the update.'); return; }
+        flash('ok', 'Saved.'); load();
+      }
+      async function addPlayer() {
+        var pid = $('addP').value; if (!pid) { return; }
+        var d = await sbClient.from('academy_league_players').delete().eq('player_id', pid);
+        if (d.error) { flash('err', 'Error: ' + d.error.message); return; }
+        var r = await sbClient.from('academy_league_players').insert([{ academy_league_id: sel, player_id: pid }]);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); load(); return; }
+        load();
+      }
+      async function removePlayer(pid) {
+        var p = pById(pid);
+        if (!confirm('Remove ' + (p ? nameOf(p) : 'this player') + ' from this group?')) { return; }
+        var r = await sbClient.from('academy_league_players').delete().eq('player_id', pid).eq('academy_league_id', sel);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        load();
+      }
+      async function addSponsor() {
+        var name = $('spName').value.trim(), f = $('spFile').files[0];
+        if (!name || !f) { flash('err', 'Enter a sponsor name and choose a logo.'); return; }
+        var ext = (f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+        var path = 'sponsor-' + sel + '-' + Date.now() + '.' + ext;
+        var up = await sbClient.storage.from('avatars').upload(path, f, { upsert: true });
+        if (up.error) { flash('err', 'Upload failed: ' + up.error.message); return; }
+        var url = sbClient.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+        var r = await sbClient.from('academy_league_sponsors').insert([{ academy_league_id: sel, sponsor_name: name, logo_url: url }]);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        flash('ok', 'Sponsor added.'); load();
+      }
+      async function removeSponsor(id) {
+        if (!confirm('Remove this sponsor logo?')) { return; }
+        var r = await sbClient.from('academy_league_sponsors').delete().eq('id', id);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        load();
+      }
+
+      function enqCard(title, e) {
+        return '<div class="req" style="cursor:default;display:block;"><h3>' + esc(e.enquirer_name || 'Unknown') + '</h3><div class="em">' + esc(title) + (e.created_at ? ' &middot; ' + fmt(e.created_at) : '') + '</div>' +
+          '<div style="margin:10px 0;font-size:15px;white-space:pre-wrap;">' + esc(e.message) + '</div>' +
+          '<div class="em"><a href="mailto:' + esc(e.enquirer_email) + '" style="color:var(--gold);">' + esc(e.enquirer_email) + '</a>' + (e.enquirer_phone ? ' &middot; <a href="tel:' + esc(e.enquirer_phone) + '" style="color:var(--gold);">' + esc(e.enquirer_phone) + '</a>' : '') + '</div></div>';
+      }
+      function renderEnq() {
+        var h = '<div class="sub" style="margin-top:0;">Division sponsor enquiries (' + divEnq.length + ')</div>' + (divEnq.length ? divEnq.map(function(e) { return enqCard('About ' + ((gById(e.academy_league_id) || {}).name || 'a division'), e); }).join('') : '<p class="empty" style="padding:6px 0;">None yet.</p>');
+        h += '<div class="sub">Player sponsorship enquiries (' + plEnq.length + ')</div>' + (plEnq.length ? plEnq.map(function(e) { var p = pById(e.player_id); return enqCard('About ' + (p ? nameOf(p) : 'a player'), e); }).join('') : '<p class="empty" style="padding:6px 0;">None yet.</p>');
+        $('view').innerHTML = h;
+      }
+
+      (async function () {
+        var access = await PDA.requireAccess({ admin: true });
+        if (!access) { return; }
+        $('signOutBtn').addEventListener('click', PDA.signOut);
+        $('tabGroups').addEventListener('click', function() { tab = 'groups'; render(); });
+        $('tabEnq').addEventListener('click', function() { tab = 'enq'; render(); });
+        load();
+      })();
+    </script>
+  </body>
+</html>
