@@ -68,7 +68,7 @@
       <div id="view"><p class="empty">Loading...</p></div>
     </main>
     <script>
-      var groups = [], links = [], players = [], sponsors = [], divEnq = [], plEnq = [], sel = null, tab = 'groups';
+      var groups = [], links = [], players = [], sponsors = [], divEnq = [], plEnq = [], sel = null, tab = 'groups', showFinished = false;
       function $(id) { return document.getElementById(id); }
       function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
       function nameOf(p) { return p.full_name || p.username || 'Unknown'; }
@@ -101,10 +101,12 @@
         if (sel && gById(sel)) { renderGroup(); return; }
         sel = null;
         var h = '<div class="ed" style="border-color:var(--border);"><h2 style="font-size:18px;">New group</h2><div class="inline" style="margin-top:10px;"><input class="inp" id="newName" placeholder="Group or division name"><button class="btn-sm solid" style="flex:0 0 90px;" onclick="createGroup()">Add</button></div></div>';
-        h += groups.length ? groups.map(function(g) {
-          var c = links.filter(function(l) { return l.academy_league_id === g.id; }).length;
+var nFin = groups.filter(function(g) { return g.status !== 'active'; }).length;
+        var shown = groups.filter(function(g) { return showFinished || g.status === 'active'; });
+        h += shown.length ? shown.map(function(g) {          var c = links.filter(function(l) { return l.academy_league_id === g.id; }).length;
           return '<div class="req" onclick="openGroup(' + g.id + ')"><div><h3>' + esc(g.name) + '</h3><div class="em">' + c + ' player' + (c === 1 ? '' : 's') + ' &middot; ' + esc(g.status || '') + '</div></div><span class="em">&rsaquo;</span></div>';
-        }).join('') : '<p class="empty">No groups yet.</p>';
+}).join('') : '<p class="empty">No active groups.</p>';
+        if (nFin) { h += '<button class="btn-sm line" style="width:100%;margin-top:6px;" onclick="toggleFinished()">' + (showFinished ? 'Hide finished groups' : 'Show finished groups (' + nFin + ')') + '</button>'; }
         $('view').innerHTML = h;
       }
 
@@ -115,8 +117,23 @@
         flash('ok', 'Group added.'); load();
       }
       function openGroup(id) { sel = id; render(); window.scrollTo(0, 0); }
-      function closeGroup() { sel = null; render(); }
-
+function closeGroup() { sel = null; render(); }
+      function toggleFinished() { showFinished = !showFinished; render(); }
+      async function deleteGroup() {
+        var g = gById(sel); if (!g) { return; }
+        var a = await Promise.all([
+          sbClient.from('academy_live_sessions').select('id', { count: 'exact', head: true }).eq('academy_league_id', sel),
+          sbClient.from('academy_sessions').select('id', { count: 'exact', head: true }).eq('academy_league_id', sel)
+        ]);
+        if ((a[0].count || 0) + (a[1].count || 0) > 0) { flash('err', g.name + ' has sessions or results attached, so it cannot be deleted. Set it to Finished to hide it instead.'); return; }
+        if (!confirm('Delete ' + g.name + ' for good? Its players are removed from the group (their profiles stay) and its sponsor logos are deleted.')) { return; }
+        var d1 = await sbClient.from('academy_league_players').delete().eq('academy_league_id', sel);
+        var d2 = await sbClient.from('academy_league_sponsors').delete().eq('academy_league_id', sel);
+        var d3 = await sbClient.from('academy_leagues').delete().eq('id', sel);
+        var err = d1.error || d2.error || d3.error;
+        if (err) { flash('err', 'Could not delete: ' + err.message + ' Set it to Finished to hide it instead.'); load(); return; }
+        sel = null; flash('ok', 'Group deleted.'); load();
+      }
       function renderGroup() {
         var g = gById(sel);
         var inGroup = links.filter(function(l) { return l.academy_league_id === sel; }).map(function(l) { return pById(l.player_id); }).filter(Boolean).sort(function(a, b) { return nameOf(a) < nameOf(b) ? -1 : 1; });
@@ -131,6 +148,7 @@
           '<label>Name</label><input class="inp" id="gName" value="' + esc(g.name) + '">' +
           '<label>Status</label><select class="inp" id="gStatus"><option value="active"' + (g.status === 'active' ? ' selected' : '') + '>Active</option><option value="finished"' + (g.status !== 'active' ? ' selected' : '') + '>Finished (hidden)</option></select>' +
           '<div class="actions"><button class="btn-sm solid" onclick="saveGroup()">Save</button><button class="btn-sm line" onclick="closeGroup()">Back to groups</button></div>' +
+          '<div style="margin-top:12px;"><button class="x" onclick="deleteGroup()">Delete this group</button></div>' +
           '<div class="sub">Players (' + inGroup.length + ')</div>' +
           (inGroup.length ? inGroup.map(function(p) { return '<div class="row"><span>' + esc(nameOf(p)) + '</span><button class="x" onclick="removePlayer(\'' + p.id + '\')">Remove</button></div>'; }).join('') : '<p class="empty" style="padding:6px 0;">No players yet.</p>') +
           '<div class="inline" style="margin-top:12px;"><select class="inp" id="addP">' + addOpts + '</select><button class="btn-sm solid" style="flex:0 0 90px;" onclick="addPlayer()">Add</button></div>' +
