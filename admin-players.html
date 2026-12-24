@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Players | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .search, .inp { width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; }
+      .search { margin-bottom: 14px; }
+      .search:focus, .inp:focus { border-color: var(--gold); outline: none; }
+      .req { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .req h3 { margin: 0; font-size: 16px; color: var(--cream); }
+      .req .em { color: var(--muted); font-size: 13px; }
+      .ed { background: var(--panel); border: 1px solid var(--gold); border-radius: 22px; padding: 22px 20px; margin-bottom: 24px; }
+      .ed h2 { margin: 0 0 4px; }
+      .ed label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+      .ed .actions { display: flex; gap: 10px; margin-top: 18px; }
+      .ed label.tog { color: var(--cream); display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; }
+      .tog input { width: 22px; height: 22px; accent-color: #e4be61; }
+      .msg { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: none; }
+      .msg.err { display: block; background: rgba(230,90,80,0.12); color: #ff9d94; border: 1px solid rgba(230,90,80,0.4); }
+      .msg.ok { display: block; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold); }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="admin.html">&larr; Back to Admin</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Admin</span>
+        <h1>Players</h1>
+      </section>
+      <div class="msg" id="msg"></div>
+      <div id="editor"></div>
+      <input class="search" id="search" type="search" placeholder="Search by name or email">
+      <div id="list"><p class="empty">Loading...</p></div>
+    </main>
+    <script>
+      var players = [], groups = [], links = {}, me = null, sel = null;
+      var COLS = 'id, full_name, username, email, phone, hometown, starter_average, access, access_status, is_admin';
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function nameOf(p) { return p.full_name || p.username || 'Unknown'; }
+      function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
+      function groupName(id) { var g = groups.filter(function(x) { return x.id === id; })[0]; return g ? g.name : ''; }
+
+      async function load() {
+        var res = await Promise.all([
+          sbClient.from('profiles').select(COLS).in('access', ['academy', 'both']).eq('access_status', 'approved').order('full_name'),
+          sbClient.from('academy_leagues').select('id, name').eq('status', 'active').order('name'),
+          sbClient.from('academy_league_players').select('player_id, academy_league_id')
+        ]);
+        if (res[0].error) { flash('err', 'Could not load: ' + res[0].error.message); return; }
+        players = (res[0].data || []).filter(function(p) { return !/^bye$/i.test((p.full_name || '').trim()) && !/^bye$/i.test((p.username || '').trim()); });
+        groups = res[1].data || [];
+        links = {};
+        (res[2].data || []).forEach(function(l) { links[l.player_id] = l.academy_league_id; });
+        renderList();
+        if (sel) { renderEditor(); }
+      }
+
+      function renderList() {
+        var q = $('search').value.trim().toLowerCase();
+        var list = players.filter(function(p) { return !q || (nameOf(p) + ' ' + (p.email || '')).toLowerCase().indexOf(q) > -1; });
+        $('list').innerHTML = list.length ? list.map(function(p) {
+          var g = groupName(links[p.id]);
+          return '<div class="req" onclick="pick(\'' + p.id + '\')"><div><h3>' + esc(nameOf(p)) + (p.is_admin ? ' <span class="badge badge-live">Admin</span>' : '') + '</h3><div class="em">' + esc(g || 'No group') + '</div></div><span class="em">&rsaquo;</span></div>';
+        }).join('') : '<p class="empty">No players found.</p>';
+      }
+
+      function pick(id) { sel = players.filter(function(p) { return p.id === id; })[0]; renderEditor(); window.scrollTo(0, 0); }
+      function closeEd() { sel = null; $('editor').innerHTML = ''; }
+
+      function renderEditor() {
+        var p = sel; if (!p) { return; }
+        var cur = links[p.id] || '';
+        var opts = '<option value="">No group</option>' + groups.map(function(g) { return '<option value="' + g.id + '"' + (g.id === cur ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('');
+        $('editor').innerHTML = '<div class="ed"><h2>' + esc(nameOf(p)) + '</h2><div class="em" style="color:var(--muted);font-size:14px;">' + esc(p.email || '') + ' &middot; ' + (p.access === 'both' ? 'Online + Academy' : 'Academy only') + '</div>' +
+          '<label>Full name</label><input class="inp" id="eName" value="' + esc(p.full_name) + '">' +
+          '<label>Phone</label><input class="inp" id="ePhone" type="tel" value="' + esc(p.phone) + '">' +
+          '<label>Hometown</label><input class="inp" id="eTown" value="' + esc(p.hometown) + '">' +
+          '<label>Starter average</label><input class="inp" id="eAvg" type="number" step="0.01" inputmode="decimal" value="' + esc(p.starter_average) + '">' +
+          '<label>Group</label><select class="inp" id="eGroup">' + opts + '</select>' +
+          '<label class="tog"><input type="checkbox" id="eAdmin"' + (p.is_admin ? ' checked' : '') + (p.id === me ? ' disabled' : '') + '> Administrator' + (p.id === me ? ' (you)' : '') + '</label>' +
+          '<div class="actions"><button class="btn-sm solid" onclick="save()">Save</button><button class="btn-sm line" onclick="closeEd()">Close</button></div></div>';
+      }
+
+      async function save() {
+        var p = sel; if (!p) { return; }
+        var avgRaw = $('eAvg').value.trim();
+        var patch = { full_name: $('eName').value.trim(), phone: $('ePhone').value.trim() || null, hometown: $('eTown').value.trim() || null, starter_average: avgRaw === '' ? null : Number(avgRaw) };
+        if (!patch.full_name) { flash('err', 'Name cannot be empty.'); return; }
+        if (avgRaw !== '' && isNaN(patch.starter_average)) { flash('err', 'Starter average must be a number.'); return; }
+        var wantAdmin = $('eAdmin').checked;
+        if (wantAdmin !== !!p.is_admin) {
+          if (!confirm((wantAdmin ? 'Make ' : 'Remove admin from ') + nameOf(p) + (wantAdmin ? ' an administrator? They will be able to see and change everything.' : '?'))) { return; }
+          patch.is_admin = wantAdmin;
+        }
+        var r = await sbClient.from('profiles').update(patch).eq('id', p.id).select('id');
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        if (!r.data || !r.data.length) { flash('err', 'Nothing changed. Supabase blocked the update (permissions on the profiles table).'); return; }
+        var g = $('eGroup').value ? Number($('eGroup').value) : null;
+        if ((links[p.id] || null) !== g) {
+          var d = await sbClient.from('academy_league_players').delete().eq('player_id', p.id);
+          if (d.error) { flash('err', 'Details saved, but the group change failed: ' + d.error.message); return; }
+          if (g) {
+            var i = await sbClient.from('academy_league_players').insert([{ academy_league_id: g, player_id: p.id }]);
+            if (i.error) { flash('err', 'Details saved, but the group change failed: ' + i.error.message); load(); return; }
+          }
+        }
+        flash('ok', nameOf(p) + ' saved.');
+        sel = null; $('editor').innerHTML = '';
+        load();
+      }
+
+      (async function () {
+        var access = await PDA.requireAccess({ admin: true });
+        if (!access) { return; }
+        me = access.session.user.id;
+        $('signOutBtn').addEventListener('click', PDA.signOut);
+        $('search').addEventListener('input', renderList);
+        load();
+      })();
+    </script>
+  </body>
+</html>
