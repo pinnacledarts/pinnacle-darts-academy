@@ -137,7 +137,7 @@
       <p style="height:30px;margin:0;"></p>
     </main>
     <script>
-      var STATUS_LABELS = { setup: 'Setup', checkin: 'Check-in', drills: 'Drills', matches: 'Matches', finished: 'Finished', published: 'Published' };
+      var STATUS_LABELS = { setup: 'Setup', checkin: 'Live', drills: 'Live', matches: 'Live', finished: 'Finished', published: 'Published' };
       var groups = [];
       var drillsList = [];
       var cfg = { attitude_default: 2 };
@@ -230,7 +230,7 @@
         var sr = await sbClient.auth.getSession();
         var ins = await sbClient.from('academy_live_sessions').insert([{
           academy_league_id: leagueId, session_date: date, start_score: start, legs_to_win: legs,
-          num_boards: boards, drill_ids: drillIds, status: 'checkin', created_by: sr.data.session.user.id
+          num_boards: boards, drill_ids: drillIds, status: 'drills', created_by: sr.data.session.user.id
         }]).select().single();
         if (ins.error) { showMsg('createMsg', 'Error: ' + ins.error.message, false); return; }
         var rows = [];
@@ -294,8 +294,9 @@
         renderManage();
       }
 
+function endSession() { if (confirm('End the session? The boards will close. You can reopen it afterwards.')) { setStatus('finished'); } }
       function renderManage() {
-        var s = currentSession;
+        if (currentSession.status === 'checkin' || currentSession.status === 'matches') { setStatus('drills'); return; }        var s = currentSession;
         var statusOpts = ['checkin', 'drills', 'matches', 'finished'].map(function(k) {
           return '<option value="' + k + '"' + (s.status === k ? ' selected' : '') + '>' + STATUS_LABELS[k] + '</option>';
         }).join('');
@@ -305,7 +306,7 @@
         });
         $('manageHead').innerHTML =
           '<div class="mh-top"><div><h3>' + esc(groupName(s.academy_league_id)) + '</h3><div class="hint">' + fmtDate(s.session_date) + '</div></div>' +
-          '<div class="mh-status"><label>Stage</label><select onchange="setStatus(this.value)">' + statusOpts + '</select></div></div>' +
+          '<div class="mh-status">' + (s.status === 'finished' || s.status === 'published' ? '<span class="badge st-' + s.status + '">' + STATUS_LABELS[s.status] + '</span>' + (s.status === 'finished' ? '<button class="cancel-btn" style="margin-top:6px;" onclick="setStatus(\'drills\')">Reopen</button>' : '') : '<button class="save-btn" onclick="endSession()">End session</button>') + '</div></div>' +
           '<div class="chips"><span class="chip">' + s.start_score + '</span><span class="chip">First to ' + s.legs_to_win + '</span><span class="chip">' + s.num_boards + ' boards</span></div>' +
           '<div class="hint" style="margin-top:8px;">Drills: ' + (drillNames.length ? esc(drillNames.join(', ')) : 'none chosen') + '</div>' +
           '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;"><button class="cancel-btn" onclick="toggleSettings()">Edit settings</button><button class="cancel-btn" onclick="deleteSession()">Delete session</button></div>' +
