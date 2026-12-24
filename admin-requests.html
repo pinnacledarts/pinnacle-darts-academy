@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Access requests | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+      .tabs button { flex: 1; padding: 13px 0; font: inherit; font-size: 15px; font-weight: bold; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+      .tabs button.on { color: #111213; background: var(--gold); border-color: var(--gold); }
+      .search { width: 100%; padding: 15px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px; }
+      .search:focus { border-color: var(--gold); outline: none; }
+      .req { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px; }
+      .req h3 { margin: 0 0 4px; font-size: 17px; color: var(--cream); }
+      .req .em { color: var(--muted); font-size: 14px; word-break: break-all; }
+      .req .tagrow { margin: 8px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
+      .req .actions { display: flex; gap: 10px; margin-top: 14px; }
+      .msg { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: none; }
+      .msg.err { display: block; background: rgba(230,90,80,0.12); color: #ff9d94; border: 1px solid rgba(230,90,80,0.4); }
+      .msg.ok { display: block; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="admin.html">&larr; Back to Admin</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Admin</span>
+        <h1>Access requests</h1>
+      </section>
+      <div class="msg" id="msg"></div>
+      <div class="tabs">
+        <button type="button" id="tabPending" class="on">Pending <span id="pn"></span></button>
+        <button type="button" id="tabMembers">Members <span id="mn"></span></button>
+      </div>
+      <input class="search hidden" id="search" type="search" placeholder="Search members by name or email">
+      <div id="list"><p class="empty">Loading...</p></div>
+    </main>
+    <script>
+      var pending = [], members = [], tab = 'pending';
+      var COLS = 'id, full_name, username, email, access, requested_access, access_status, is_admin';
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function nameOf(p) { return p.full_name || p.username || 'Unknown'; }
+      function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
+      function kindOf(p) { return p.requested_access === 'both' ? 'Existing Online player' : 'New to Pinnacle'; }
+
+      async function load() {
+        var res = await Promise.all([
+          sbClient.from('profiles').select(COLS).eq('access_status', 'pending').in('requested_access', ['academy', 'both']).order('full_name'),
+          sbClient.from('profiles').select(COLS).in('access', ['academy', 'both']).eq('access_status', 'approved').order('full_name')
+        ]);
+        if (res[0].error || res[1].error) { flash('err', 'Could not load: ' + (res[0].error || res[1].error).message); return; }
+        pending = res[0].data || []; members = res[1].data || [];
+        $('pn').textContent = pending.length ? '(' + pending.length + ')' : '';
+        $('mn').textContent = '(' + members.length + ')';
+        render();
+      }
+
+      function render() {
+        $('search').classList.toggle('hidden', tab !== 'members');
+        $('tabPending').classList.toggle('on', tab === 'pending');
+        $('tabMembers').classList.toggle('on', tab === 'members');
+        var h = '';
+        if (tab === 'pending') {
+          h = pending.length ? pending.map(function(p) {
+            return '<div class="req"><h3>' + esc(nameOf(p)) + '</h3><div class="em">' + esc(p.email || '') + '</div>' +
+              '<div class="tagrow"><span class="badge badge-upcoming">' + kindOf(p) + '</span></div>' +
+              '<div class="actions"><button class="btn-sm solid" onclick="approve(\'' + p.id + '\')">Approve</button><button class="btn-sm line" onclick="deny(\'' + p.id + '\')">Deny</button></div></div>';
+          }).join('') : '<p class="empty">No requests waiting.</p>';
+        } else {
+          var q = $('search').value.trim().toLowerCase();
+          var list = members.filter(function(p) { return !q || (nameOf(p) + ' ' + (p.email || '')).toLowerCase().indexOf(q) > -1; });
+          h = list.length ? list.map(function(p) {
+            return '<div class="req"><h3>' + esc(nameOf(p)) + '</h3><div class="em">' + esc(p.email || '') + '</div>' +
+              '<div class="tagrow"><span class="badge badge-paid">' + (p.access === 'both' ? 'Online + Academy' : 'Academy only') + '</span>' + (p.is_admin ? '<span class="badge badge-live">Admin</span>' : '') + '</div>' +
+              (p.is_admin ? '' : '<div class="actions"><button class="btn-sm line" onclick="revoke(\'' + p.id + '\')">Remove Academy access</button></div>') + '</div>';
+          }).join('') : '<p class="empty">No members found.</p>';
+        }
+        $('list').innerHTML = h;
+      }
+
+      function find(id) { return pending.concat(members).filter(function(p) { return p.id === id; })[0]; }
+      async function update(id, patch, okText) {
+        var r = await sbClient.from('profiles').update(patch).eq('id', id).select('id');
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        if (!r.data || !r.data.length) { flash('err', 'Nothing changed. Supabase blocked the update (permissions on the profiles table).'); return; }
+        flash('ok', okText);
+        load();
+      }
+      function approve(id) {
+        var p = find(id); if (!p) { return; }
+        update(id, p.requested_access === 'both' ? { access: 'both', access_status: 'approved' } : { access: 'academy', access_status: 'approved' }, nameOf(p) + ' approved.');
+      }
+      function deny(id) {
+        var p = find(id); if (!p) { return; }
+        if (!confirm('Deny ' + nameOf(p) + '?')) { return; }
+        // Existing Online players keep their Online access when denied
+        update(id, p.requested_access === 'both' ? { access_status: 'approved', requested_access: 'online' } : { access_status: 'denied' }, nameOf(p) + ' denied.');
+      }
+      function revoke(id) {
+        var p = find(id); if (!p) { return; }
+        if (!confirm('Remove Academy access for ' + nameOf(p) + '?' + (p.access === 'both' ? ' They keep their Online access.' : ''))) { return; }
+        update(id, p.access === 'both' ? { access: 'online', requested_access: 'online' } : { access_status: 'denied' }, 'Removed Academy access for ' + nameOf(p) + '.');
+      }
+
+      (async function () {
+        var access = await PDA.requireAccess({ admin: true });
+        if (!access) { return; }
+        $('signOutBtn').addEventListener('click', PDA.signOut);
+        $('tabPending').addEventListener('click', function() { tab = 'pending'; render(); });
+        $('tabMembers').addEventListener('click', function() { tab = 'members'; render(); });
+        $('search').addEventListener('input', render);
+        load();
+      })();
+    </script>
+  </body>
+</html>
