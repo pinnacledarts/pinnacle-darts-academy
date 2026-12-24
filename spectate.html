@@ -222,7 +222,7 @@
       function backToList() { view = 'list'; selBoard = null; render(); }
       function backToSessions() { sessionId = null; view = 'list'; selBoard = null; render(); }
 
-      var STAGES = { checkin: 'Check-in', drills: 'Drills', matches: 'Matches' };
+      var STAGES = { checkin: 'Live', drills: 'Live', matches: 'Live' };
       function drillTitle(id) { return drillNames[id] || 'Drill'; }
       function summaryHtml(s) {
         var ids = s.drill_ids || [];
