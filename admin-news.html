@@ -61,7 +61,7 @@
       <div id="list"><p class="empty">Loading...</p></div>
     </main>
     <script>
-      var items = [], sel = null; // sel: null | 'new' | item
+      var items = [], sel = null, showExpired = false; // sel: null | 'new' | item
       function $(id) { return document.getElementById(id); }
       function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
       function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
@@ -70,19 +70,23 @@
       function fmt(d) { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
 
       async function load() {
-        var r = await sbClient.from('news').select('*').or('section.eq.academy,section.eq.both').order('article_date', { ascending: false });
+        var r = await sbClient.from('news').select('*').eq('section', 'academy').order('article_date', { ascending: false });
         if (r.error) { flash('err', 'Could not load: ' + r.error.message); return; }
         items = r.data || [];
         renderList();
       }
       function renderList() {
         var now = new Date();
-        $('list').innerHTML = items.length ? items.map(function(a) {
+        var nExp = items.filter(function(a) { return expiry(a) < now; }).length;
+        var shown = items.filter(function(a) { return showExpired || expiry(a) >= now; });
+        $('list').innerHTML = (shown.length ? shown.map(function(a) {
           var ex = expiry(a), live = ex >= now;
-          return '<div class="req" onclick="edit(' + a.id + ')"><div><h3>' + esc(a.title) + '</h3><div class="em">' + (a.tag === 'announcement' ? 'Announcement' : 'News') + ' &middot; ' + fmt(a.article_date || a.created_at) + ' &middot; ' + (live ? 'shows until ' + fmt(ex) : '<span class="exp">expired ' + fmt(ex) + '</span>') + (a.section === 'both' ? ' &middot; Online too' : '') + '</div></div><span class="em">&rsaquo;</span></div>';
-        }).join('') : '<p class="empty">Nothing yet.</p>';
+          return '<div class="req" onclick="edit(' + a.id + ')"><div><h3>' + esc(a.title) + '</h3><div class="em">' + (a.tag === 'announcement' ? 'Announcement' : 'News') + ' &middot; ' + fmt(a.article_date || a.created_at) + ' &middot; ' + (live ? 'shows until ' + fmt(ex) : '<span class="exp">expired ' + fmt(ex) + '</span>') + '</div></div><span class="em">&rsaquo;</span></div>';
+        }).join('') : '<p class="empty">Nothing showing right now.</p>') +
+          (nExp ? '<button class="btn-sm line" style="width:100%;margin-top:6px;" onclick="toggleExpired()">' + (showExpired ? 'Hide expired posts' : 'Show expired posts (' + nExp + ')') + '</button>' : '');
       }
 
+      function toggleExpired() { showExpired = !showExpired; renderList(); }
       function edit(id) { sel = items.filter(function(a) { return a.id === id; })[0]; renderEditor(); window.scrollTo(0, 0); }
       function closeEd() { sel = null; $('editor').innerHTML = ''; $('newBtn').classList.remove('hidden'); }
       function renderEditor() {
@@ -96,7 +100,6 @@
           (a.image_url ? '<label class="tog"><input type="checkbox" id="nNoImg"> Remove the current picture</label>' : '') +
           '<label>Date</label><input class="inp" id="nDate" type="date" value="' + esc(a.article_date ? String(a.article_date).slice(0, 10) : today()) + '">' +
           '<label>Show for (days)</label><input class="inp" id="nDays" type="number" min="1" inputmode="numeric" value="' + esc(a.duration_days || 30) + '">' +
-          '<label>Who sees it</label><select class="inp" id="nSec"><option value="academy"' + (a.section !== 'both' ? ' selected' : '') + '>Academy only</option><option value="both"' + (a.section === 'both' ? ' selected' : '') + '>Academy and Online</option></select>' +
           '<div class="actions"><button class="btn-sm solid" onclick="save()">Save</button><button class="btn-sm line" onclick="closeEd()">Cancel</button></div>' +
           (sel === 'new' ? '' : '<div style="margin-top:14px;"><button class="x" onclick="del()">Delete this post</button></div>') + '</div>';
       }
@@ -106,7 +109,7 @@
         if (!title || !text) { flash('err', 'Please add a title and some text.'); return; }
         var days = parseInt($('nDays').value, 10);
         if (!(days >= 1)) { flash('err', 'Show for at least 1 day.'); return; }
-        var row = { title: title, content: text, tag: $('nTag').value, article_date: $('nDate').value || today(), duration_days: days, section: $('nSec').value };
+        var row = { title: title, content: text, tag: $('nTag').value, article_date: $('nDate').value || today(), duration_days: days, section: 'academy' };
         var f = $('nFile').files[0];
         if (f) {
           var ext = (f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
