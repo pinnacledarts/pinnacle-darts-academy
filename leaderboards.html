@@ -62,12 +62,8 @@
     <script>
       var me = null, settings = {}, hiddenIds = {};
       var BOARDS = [
-        { key: 'average', label: 'Highest Academy average', unit: 'Average' },
-        { key: 'checkout', label: 'Highest checkout', unit: 'Checkout' },
         { key: 'wins', label: 'Most match wins', unit: 'Wins' },
         { key: 'matches', label: 'Most matches played', unit: 'Played' },
-        { key: 'tournament_wins', label: 'Tournament wins', unit: 'Wins' },
-        { key: 'league_wins', label: 'League wins', unit: 'Wins' },
         { key: 'nine_dart', label: '9 Dart challenge (total)', unit: 'Total' },
         { key: 'most_171', label: 'Most 171+', unit: 'Total' },
         { key: 'points', label: 'Academy points', unit: 'Points' },
@@ -99,22 +95,16 @@
           return '<div class="lrow' + (r.id === me ? ' me' : '') + '"><div class="rank">' + (i + 1) + '</div><div class="nm">' + esc(r.name) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</div><div class="sc">' + esc(r.value) + '</div></div>';
         }).join('') : '<p class="empty" style="padding:0 20px;">No data yet for this leaderboard.</p>';
       }
-      async function fieldBoard(field, unit) {
+      async function matchBoard(kind, key) {
         var map = await playerMap();
-        var r = await sbClient.from('public_profiles').select('id, ' + field).or('access.eq.academy,access.eq.both').not(field, 'is', null);
-        show((r.data || []).filter(function (p) { return map[p.id] && parseFloat(p[field]) > 0; }).map(function (p) { return { id: p.id, name: map[p.id], value: parseFloat(p[field]) }; }), unit);
-      }
-      async function finalWinsBoard(table, stage, key) {
-        var map = await playerMap();
-        var r = await sbClient.from(table).select('*').eq('stage', stage).eq('round', 'Final').eq('status', 'completed');
+        var r = await sbClient.from('academy_live_matches').select('*').eq('status', 'completed');
         var t = {};
         (r.data || []).forEach(function (m) {
-          if (m.player1_score == null || m.player2_score == null || m.player1_score === m.player2_score) { return; }
-          if (!afterReset(key, m.completed_at || m.updated_at || m.match_date || m.created_at)) { return; }
-          var w = m.player1_score > m.player2_score ? m.player1_id : m.player2_id;
-          if (map[w]) { t[w] = (t[w] || 0) + 1; }
+          if (!afterReset(key, m.completed_at || m.finished_at || m.updated_at || m.created_at)) { return; }
+          var ids = kind === 'wins' ? [m.winner_id] : [m.player1_id, m.player2_id];
+          ids.forEach(function (id) { if (id && map[id]) { t[id] = (t[id] || 0) + 1; } });
         });
-        show(Object.keys(t).map(function (id) { return { id: id, name: map[id], value: t[id] }; }), 'Wins');
+        show(Object.keys(t).map(function (id) { return { id: id, name: map[id], value: t[id] }; }));
       }
       async function sessionBoard(cols, key) {
         var map = await playerMap();
@@ -146,19 +136,14 @@
         var k = $('boardSelect').value;
         $('drillSelect').classList.toggle('hidden', k !== 'drill');
         $('boardBox').innerHTML = '<p class="empty" style="padding:0 20px;">Loading...</p>';
-        if (k === 'average') { await fieldBoard('academy_highest_average'); }
-        else if (k === 'checkout') { await fieldBoard('highest_checkout'); }
-        else if (k === 'wins') { await fieldBoard('wins'); }
-        else if (k === 'matches') { await fieldBoard('matches'); }
-        else if (k === 'tournament_wins') { await finalWinsBoard('tournament_matches', 'knockout', k); }
-        else if (k === 'league_wins') { await finalWinsBoard('league_matches', 'playoff', k); }
+        if (k === 'wins' || k === 'matches') { await matchBoard(k, k); }
         else if (k === 'nine_dart') { await sessionBoard(['nine_dart_challenge'], k); }
         else if (k === 'most_171') { await sessionBoard(['score_171_plus'], k); }
         else if (k === 'points') { await sessionBoard(['attendance', 'attitude', 'match_win', 'break_throw', 'nine_dart_challenge', 'over_100_checkout', 'score_171_plus', 'bonus_points'], k); }
         else if (k === 'drill') { await drillBoard(); }
       }
       async function loadDrillOptions() {
-        var r = await sbClient.from('drills').select('id, title').or('section.eq.academy,section.eq.both').order('title');
+        var r = await sbClient.from('drills').select('id, title').eq('section', 'academy').order('title');
         $('drillSelect').innerHTML = '<option value="">-- Select a drill --</option>' + (r.data || []).map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.title) + '</option>'; }).join('');
       }
       $('boardSelect').addEventListener('change', loadBoard);
