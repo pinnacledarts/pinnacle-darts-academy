@@ -63,13 +63,15 @@
       <div class="msg" id="msg"></div>
       <div class="tabs">
         <button type="button" id="tabGroups" class="on">Groups</button>
+        <button type="button" id="tabPs">Player sponsors</button>
         <button type="button" id="tabEnq">Enquiries <span id="en"></span></button>
       </div>
       <div id="view"><p class="empty">Loading...</p></div>
     </main>
     <script>
-      var groups = [], links = [], players = [], sponsors = [], divEnq = [], plEnq = [], sel = null, tab = 'groups', showFinished = false;
+      var groups = [], links = [], players = [], sponsors = [], divEnq = [], plEnq = [], pSponsors = [], sel = null, tab = 'groups', showFinished = false, psel = '';
       function $(id) { return document.getElementById(id); }
+      function linkOf(v) { v = (v || '').trim(); if (!v) { return null; } return /^https?:\/\//i.test(v) ? v : 'https://' + v; }
       function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
       function nameOf(p) { return p.full_name || p.username || 'Unknown'; }
       function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
@@ -84,12 +86,13 @@
           sbClient.from('profiles').select('id, full_name, username').in('access', ['academy', 'both']).eq('access_status', 'approved').order('full_name'),
           sbClient.from('academy_league_sponsors').select('*'),
           sbClient.from('division_sponsor_enquiries').select('*').order('id', { ascending: false }),
-          sbClient.from('sponsor_enquiries').select('*').order('id', { ascending: false })
+          sbClient.from('sponsor_enquiries').select('*').order('id', { ascending: false }),
+          sbClient.from('player_sponsors').select('*')
         ]);
         if (res[0].error) { flash('err', 'Could not load groups: ' + res[0].error.message); return; }
         groups = res[0].data || []; links = res[1].data || [];
         players = (res[2].data || []).filter(function(p) { return !/^bye$/i.test((p.full_name || '').trim()) && !/^bye$/i.test((p.username || '').trim()); });
-        sponsors = res[3].data || []; divEnq = res[4].data || []; plEnq = res[5].data || [];
+        sponsors = res[3].data || []; divEnq = res[4].data || []; plEnq = res[5].data || []; pSponsors = res[6].data || [];
         var n = divEnq.length + plEnq.length; $('en').textContent = n ? '(' + n + ')' : '';
         render();
       }
@@ -97,15 +100,18 @@
       function render() {
         $('tabGroups').classList.toggle('on', tab === 'groups');
         $('tabEnq').classList.toggle('on', tab === 'enq');
+        $('tabPs').classList.toggle('on', tab === 'ps');
         if (tab === 'enq') { renderEnq(); return; }
+        if (tab === 'ps') { renderPs(); return; }
         if (sel && gById(sel)) { renderGroup(); return; }
         sel = null;
         var h = '<div class="ed" style="border-color:var(--border);"><h2 style="font-size:18px;">New group</h2><div class="inline" style="margin-top:10px;"><input class="inp" id="newName" placeholder="Group or division name"><button class="btn-sm solid" style="flex:0 0 90px;" onclick="createGroup()">Add</button></div></div>';
-var nFin = groups.filter(function(g) { return g.status !== 'active'; }).length;
+        var nFin = groups.filter(function(g) { return g.status !== 'active'; }).length;
         var shown = groups.filter(function(g) { return showFinished || g.status === 'active'; });
-        h += shown.length ? shown.map(function(g) {          var c = links.filter(function(l) { return l.academy_league_id === g.id; }).length;
+        h += shown.length ? shown.map(function(g) {
+          var c = links.filter(function(l) { return l.academy_league_id === g.id; }).length;
           return '<div class="req" onclick="openGroup(' + g.id + ')"><div><h3>' + esc(g.name) + '</h3><div class="em">' + c + ' player' + (c === 1 ? '' : 's') + ' &middot; ' + esc(g.status || '') + '</div></div><span class="em">&rsaquo;</span></div>';
-}).join('') : '<p class="empty">No active groups.</p>';
+        }).join('') : '<p class="empty">No active groups.</p>';
         if (nFin) { h += '<button class="btn-sm line" style="width:100%;margin-top:6px;" onclick="toggleFinished()">' + (showFinished ? 'Hide finished groups' : 'Show finished groups (' + nFin + ')') + '</button>'; }
         $('view').innerHTML = h;
       }
@@ -117,7 +123,7 @@ var nFin = groups.filter(function(g) { return g.status !== 'active'; }).length;
         flash('ok', 'Group added.'); load();
       }
       function openGroup(id) { sel = id; render(); window.scrollTo(0, 0); }
-function closeGroup() { sel = null; render(); }
+      function closeGroup() { sel = null; render(); }
       function toggleFinished() { showFinished = !showFinished; render(); }
       async function deleteGroup() {
         var g = gById(sel); if (!g) { return; }
@@ -134,6 +140,7 @@ function closeGroup() { sel = null; render(); }
         if (err) { flash('err', 'Could not delete: ' + err.message + ' Set it to Finished to hide it instead.'); load(); return; }
         sel = null; flash('ok', 'Group deleted.'); load();
       }
+
       function renderGroup() {
         var g = gById(sel);
         var inGroup = links.filter(function(l) { return l.academy_league_id === sel; }).map(function(l) { return pById(l.player_id); }).filter(Boolean).sort(function(a, b) { return nameOf(a) < nameOf(b) ? -1 : 1; });
@@ -153,8 +160,9 @@ function closeGroup() { sel = null; render(); }
           (inGroup.length ? inGroup.map(function(p) { return '<div class="row"><span>' + esc(nameOf(p)) + '</span><button class="x" onclick="removePlayer(\'' + p.id + '\')">Remove</button></div>'; }).join('') : '<p class="empty" style="padding:6px 0;">No players yet.</p>') +
           '<div class="inline" style="margin-top:12px;"><select class="inp" id="addP">' + addOpts + '</select><button class="btn-sm solid" style="flex:0 0 90px;" onclick="addPlayer()">Add</button></div>' +
           '<div class="sub">Sponsor logos</div>' +
-          (sp.length ? sp.map(function(x) { return '<div class="row"><span style="display:flex;align-items:center;gap:12px;"><img src="' + esc(x.logo_url) + '" alt="">' + esc(x.sponsor_name || '') + '</span><button class="x" onclick="removeSponsor(' + x.id + ')">Remove</button></div>'; }).join('') : '<p class="empty" style="padding:6px 0;">No sponsors yet.</p>') +
+          (sp.length ? sp.map(function(x) { return '<div class="row"><span style="display:flex;align-items:center;gap:12px;"><img src="' + esc(x.logo_url) + '" alt="">' + esc(x.sponsor_name || '') + (x.link ? ' <span class="em" style="color:var(--muted);font-size:12px;">' + esc(x.link) + '</span>' : '') + '</span><button class="x" onclick="removeSponsor(' + x.id + ')">Remove</button></div>'; }).join('') : '<p class="empty" style="padding:6px 0;">No sponsors yet.</p>') +
           '<label>Sponsor name</label><input class="inp" id="spName">' +
+          '<label>Website link (optional)</label><input class="inp" id="spLink" placeholder="https://...">' +
           '<label>Logo image</label><input class="inp" id="spFile" type="file" accept="image/*">' +
           '<div class="actions"><button class="btn-sm solid" onclick="addSponsor()">Add sponsor</button></div></div>';
         $('view').innerHTML = h;
@@ -187,10 +195,10 @@ function closeGroup() { sel = null; render(); }
         if (!name || !f) { flash('err', 'Enter a sponsor name and choose a logo.'); return; }
         var ext = (f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
         var path = 'sponsor-' + sel + '-' + Date.now() + '.' + ext;
-        var up = await sbClient.storage.from('avatars').upload(path, f, { upsert: true });
+        var up = await sbClient.storage.from('sponsor-logos').upload(path, f, { upsert: true });
         if (up.error) { flash('err', 'Upload failed: ' + up.error.message); return; }
-        var url = sbClient.storage.from('avatars').getPublicUrl(path).data.publicUrl;
-        var r = await sbClient.from('academy_league_sponsors').insert([{ academy_league_id: sel, sponsor_name: name, logo_url: url }]);
+        var url = sbClient.storage.from('sponsor-logos').getPublicUrl(path).data.publicUrl;
+        var r = await sbClient.from('academy_league_sponsors').insert([{ academy_league_id: sel, sponsor_name: name, link: linkOf($('spLink').value), logo_url: url }]);
         if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
         flash('ok', 'Sponsor added.'); load();
       }
@@ -206,6 +214,37 @@ function closeGroup() { sel = null; render(); }
           '<div style="margin:10px 0;font-size:15px;white-space:pre-wrap;">' + esc(e.message) + '</div>' +
           '<div class="em"><a href="mailto:' + esc(e.enquirer_email) + '" style="color:var(--gold);">' + esc(e.enquirer_email) + '</a>' + (e.enquirer_phone ? ' &middot; <a href="tel:' + esc(e.enquirer_phone) + '" style="color:var(--gold);">' + esc(e.enquirer_phone) + '</a>' : '') + '</div></div>';
       }
+      function renderPs() {
+        var opts = '<option value="">Choose a player...</option>' + players.map(function(p) { return '<option value="' + p.id + '"' + (p.id === psel ? ' selected' : '') + '>' + esc(nameOf(p)) + '</option>'; }).join('');
+        var h = '<div class="ed" style="border-color:var(--border);"><h2 style="font-size:18px;">Player sponsors</h2><label>Player</label><select class="inp" id="psPlayer" onchange="psel = this.value; renderPs();">' + opts + '</select>';
+        if (psel) {
+          var list = pSponsors.filter(function(x) { return x.player_id === psel; });
+          h += '<div class="sub">Sponsors</div>' + (list.length ? list.map(function(x) { return '<div class="row"><span style="display:flex;align-items:center;gap:12px;"><img src="' + esc(x.logo_url) + '" alt="">' + esc(x.sponsor_name || '') + '</span><button class="x" onclick="removePs(' + x.id + ')">Remove</button></div>'; }).join('') : '<p class="empty" style="padding:6px 0;">No sponsors for this player yet.</p>') +
+            '<label>Sponsor name</label><input class="inp" id="psName">' +
+            '<label>Website link (optional)</label><input class="inp" id="psLink" placeholder="https://...">' +
+            '<label>Logo image</label><input class="inp" id="psFile" type="file" accept="image/*">' +
+            '<div class="actions"><button class="btn-sm solid" onclick="addPs()">Add sponsor</button></div>';
+        }
+        $('view').innerHTML = h + '</div>';
+      }
+      async function addPs() {
+        var name = $('psName').value.trim(), f = $('psFile').files[0];
+        if (!f) { flash('err', 'Choose a logo image.'); return; }
+        var ext = (f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+        var path = psel + '_' + Date.now() + '.' + ext;
+        var up = await sbClient.storage.from('sponsor-logos').upload(path, f);
+        if (up.error) { flash('err', 'Upload failed: ' + up.error.message); return; }
+        var url = sbClient.storage.from('sponsor-logos').getPublicUrl(path).data.publicUrl;
+        var r = await sbClient.from('player_sponsors').insert([{ player_id: psel, sponsor_name: name || null, link: linkOf($('psLink').value), logo_url: url }]);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        flash('ok', 'Sponsor added.'); load();
+      }
+      async function removePs(id) {
+        if (!confirm('Remove this sponsor?')) { return; }
+        var r = await sbClient.from('player_sponsors').delete().eq('id', id);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        load();
+      }
       function renderEnq() {
         var h = '<div class="sub" style="margin-top:0;">Division sponsor enquiries (' + divEnq.length + ')</div>' + (divEnq.length ? divEnq.map(function(e) { return enqCard('About ' + ((gById(e.academy_league_id) || {}).name || 'a division'), e); }).join('') : '<p class="empty" style="padding:6px 0;">None yet.</p>');
         h += '<div class="sub">Player sponsorship enquiries (' + plEnq.length + ')</div>' + (plEnq.length ? plEnq.map(function(e) { var p = pById(e.player_id); return enqCard('About ' + (p ? nameOf(p) : 'a player'), e); }).join('') : '<p class="empty" style="padding:6px 0;">None yet.</p>');
@@ -218,6 +257,7 @@ function closeGroup() { sel = null; render(); }
         $('signOutBtn').addEventListener('click', PDA.signOut);
         $('tabGroups').addEventListener('click', function() { tab = 'groups'; render(); });
         $('tabEnq').addEventListener('click', function() { tab = 'enq'; render(); });
+        $('tabPs').addEventListener('click', function() { tab = 'ps'; render(); });
         load();
       })();
     </script>
