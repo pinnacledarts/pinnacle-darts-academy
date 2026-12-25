@@ -35,11 +35,12 @@
         <span class="kicker">Admin</span>
         <h1>Admin</h1>
       </section>
+      <a class="notice ok hidden" id="reqBanner" href="admin-requests.html" style="display:block;text-decoration:none;margin-bottom:18px;"></a>
       <nav class="tiles" aria-label="Admin tools">
         <a class="tile" href="admin-requests.html">
           <span class="arrow" aria-hidden="true">&rarr;</span>
           <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 8v6M14 11h6"/></svg></div>
-          <div><h2>Access requests<span class="pcount hidden" id="pcount"></span></h2><p>Approve or remove players.</p></div>
+          <div><h2>Requests<span class="pcount hidden" id="pcount"></span></h2><p>Approve or deny new players.</p></div>
         </a>
         <a class="tile" href="admin-live-session.html">
           <span class="arrow" aria-hidden="true">&rarr;</span>
@@ -49,7 +50,7 @@
         <a class="tile" href="admin-players.html">
           <span class="arrow" aria-hidden="true">&rarr;</span>
           <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/></svg></div>
-          <div><h2>Players</h2><p>Edit details, groups and admins.</p></div>
+          <div><h2>Players</h2><p>Names, passwords, admins and removals.</p></div>
         </a>
         <a class="tile" href="admin-groups.html">
           <span class="arrow" aria-hidden="true">&rarr;</span>
@@ -64,7 +65,7 @@
         if (!access) { return; }
         document.getElementById('signOutBtn').addEventListener('click', PDA.signOut);
         var r = await sbClient.from('profiles').select('id', { count: 'exact', head: true }).eq('access_status', 'pending').in('requested_access', ['academy', 'both']);
-        if (!r.error && r.count) { var p = document.getElementById('pcount'); p.textContent = r.count; p.classList.remove('hidden'); }
+        if (!r.error && r.count) { var p = document.getElementById('pcount'); p.textContent = r.count; p.classList.remove('hidden'); var b = document.getElementById('reqBanner'); b.textContent = r.count + (r.count === 1 ? ' access request is' : ' access requests are') + ' waiting for approval. Tap to review.'; b.classList.remove('hidden'); }
       })();
     </script>
   </body>
