@@ -105,7 +105,7 @@
           '<label class="tog"><input type="checkbox" id="eAdmin"' + (p.is_admin ? ' checked' : '') + (self ? ' disabled' : '') + '> Administrator' + (self ? ' (you)' : '') + '</label>' +
           '<div class="actions"><button class="btn-sm solid" onclick="save()">Save</button><button class="btn-sm line" onclick="closeEd()">Close</button></div>' +
           '<div class="sub">Password</div><button class="btn-sm solid" style="width:100%;" onclick="setTempPw()">Reset password to Pinnacledarts1</button><button class="btn-sm line" style="width:100%;margin-top:8px;" onclick="resetPw()">Send reset email instead</button>' +
-          (self || p.is_admin ? '' : '<div class="sub">Remove</div><button class="x" onclick="removePlayer()">Remove player from the Academy</button>') + '</div>';
+          (self ? '' : '<div class="sub">Remove</div><div style="display:flex;gap:10px;flex-wrap:wrap;">' + (p.is_admin ? '' : '<button class="x" onclick="removePlayer()">Remove from Academy (keeps history)</button>') + '<button class="x" onclick="deletePlayer()">Delete account permanently</button></div><p style="color:var(--muted);font-size:13px;margin:8px 0 0;">Permanent delete only works for players with no results or history.</p>') + '</div>';
       }
 
       async function save() {
@@ -127,7 +127,7 @@
       async function setTempPw() {
         var p = sel; if (!p) { return; }
         if (!confirm('Reset ' + nameOf(p) + "'s password to Pinnacledarts1? They will be asked to choose a new one when they sign in.")) { return; }
-        var r = await sbClient.functions.invoke('admin-user', { body: { action: 'set_password', user_id: p.id } });
+        var r = await sbClient.functions.invoke('bright-task', { body: { action: 'set_password', user_id: p.id } });
         if (r.error) {
           var msg = r.error.message;
           try { var j = await r.error.context.json(); if (j && j.error) { msg = j.error; } } catch (e) {}
@@ -143,6 +143,18 @@
         flash('ok', 'Reset email sent to ' + p.email + '.');
       }
 
+      async function deletePlayer() {
+        var p = sel; if (!p) { return; }
+        if (!confirm('Permanently delete ' + nameOf(p) + "'s account? This cannot be undone.")) { return; }
+        var r = await sbClient.functions.invoke('bright-task', { body: { action: 'delete_user', user_id: p.id } });
+        if (r.error) {
+          var msg = r.error.message;
+          try { var j = await r.error.context.json(); if (j && j.error) { msg = j.error; } } catch (e) {}
+          flash('err', msg); return;
+        }
+        sel = null; flash('ok', nameOf(p) + ' deleted.');
+        load();
+      }
       async function removePlayer() {
         var p = sel; if (!p) { return; }
         if (!confirm('Remove ' + nameOf(p) + ' from the Academy?' + (p.access === 'both' ? ' They keep their Online access.' : ' They will no longer be able to sign in to the Academy.') + ' They are also taken out of their group. Their past results are kept.')) { return; }
