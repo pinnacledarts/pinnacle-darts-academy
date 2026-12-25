@@ -22,6 +22,9 @@
       .ed .actions { display: flex; gap: 10px; margin-top: 18px; }
       .ed label.tog { color: var(--cream); display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; }
       .tog input { width: 22px; height: 22px; accent-color: #e4be61; }
+      .sub { margin: 22px 0 8px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); font-weight: bold; }
+      .x { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 10px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+      .x:hover { border-color: #e65a50; color: #ff9d94; }
       .msg { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: none; }
       .msg.err { display: block; background: rgba(230,90,80,0.12); color: #ff9d94; border: 1px solid rgba(230,90,80,0.4); }
       .msg.ok { display: block; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold); }
@@ -48,6 +51,7 @@
       <section class="page-hero">
         <span class="kicker">Admin</span>
         <h1>Players</h1>
+        <p class="meta" id="count"></p>
       </section>
       <div class="msg" id="msg"></div>
       <div id="editor"></div>
@@ -56,7 +60,7 @@
     </main>
     <script>
       var players = [], groups = [], links = {}, me = null, sel = null;
-      var COLS = 'id, full_name, username, email, phone, hometown, starter_average, access, access_status, is_admin';
+      var COLS = 'id, full_name, username, email, access, access_status, is_admin';
       function $(id) { return document.getElementById(id); }
       function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
       function nameOf(p) { return p.full_name || p.username || 'Unknown'; }
@@ -66,7 +70,7 @@
       async function load() {
         var res = await Promise.all([
           sbClient.from('profiles').select(COLS).in('access', ['academy', 'both']).eq('access_status', 'approved').order('full_name'),
-          sbClient.from('academy_leagues').select('id, name').eq('status', 'active').order('name'),
+          sbClient.from('academy_leagues').select('id, name'),
           sbClient.from('academy_league_players').select('player_id, academy_league_id')
         ]);
         if (res[0].error) { flash('err', 'Could not load: ' + res[0].error.message); return; }
@@ -74,8 +78,9 @@
         groups = res[1].data || [];
         links = {};
         (res[2].data || []).forEach(function(l) { links[l.player_id] = l.academy_league_id; });
+        $('count').textContent = players.length + ' player' + (players.length === 1 ? '' : 's');
         renderList();
-        if (sel) { renderEditor(); }
+        if (sel) { sel = players.filter(function(x) { return x.id === sel.id; })[0] || null; renderEditor(); }
       }
 
       function renderList() {
@@ -91,25 +96,22 @@
       function closeEd() { sel = null; $('editor').innerHTML = ''; }
 
       function renderEditor() {
-        var p = sel; if (!p) { return; }
-        var cur = links[p.id] || '';
-        var opts = '<option value="">No group</option>' + groups.map(function(g) { return '<option value="' + g.id + '"' + (g.id === cur ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('');
-        $('editor').innerHTML = '<div class="ed"><h2>' + esc(nameOf(p)) + '</h2><div class="em" style="color:var(--muted);font-size:14px;">' + esc(p.email || '') + ' &middot; ' + (p.access === 'both' ? 'Online + Academy' : 'Academy only') + '</div>' +
+        var p = sel; if (!p) { $('editor').innerHTML = ''; return; }
+        var self = p.id === me;
+        $('editor').innerHTML = '<div class="ed"><h2>' + esc(nameOf(p)) + '</h2>' +
+          '<div style="color:var(--muted);font-size:14px;">' + (p.access === 'both' ? 'Online + Academy' : 'Academy only') + ' &middot; ' + esc(groupName(links[p.id]) || 'No group') + '</div>' +
+          '<label>Email address (used to sign in)</label><div class="inp" style="color:var(--muted);word-break:break-all;">' + esc(p.email || 'Not recorded') + '</div>' +
           '<label>Full name</label><input class="inp" id="eName" value="' + esc(p.full_name) + '">' +
-          '<label>Phone</label><input class="inp" id="ePhone" type="tel" value="' + esc(p.phone) + '">' +
-          '<label>Hometown</label><input class="inp" id="eTown" value="' + esc(p.hometown) + '">' +
-          '<label>Starter average</label><input class="inp" id="eAvg" type="number" step="0.01" inputmode="decimal" value="' + esc(p.starter_average) + '">' +
-          '<label>Group</label><div class="inp" style="color:var(--muted);">' + esc(groupName(cur) || 'No group') + ' (change it in Groups &amp; sponsors)</div>' +
-          '<label class="tog"><input type="checkbox" id="eAdmin"' + (p.is_admin ? ' checked' : '') + (p.id === me ? ' disabled' : '') + '> Administrator' + (p.id === me ? ' (you)' : '') + '</label>' +
-          '<div class="actions"><button class="btn-sm solid" onclick="save()">Save</button><button class="btn-sm line" onclick="closeEd()">Close</button></div></div>';
+          '<label class="tog"><input type="checkbox" id="eAdmin"' + (p.is_admin ? ' checked' : '') + (self ? ' disabled' : '') + '> Administrator' + (self ? ' (you)' : '') + '</label>' +
+          '<div class="actions"><button class="btn-sm solid" onclick="save()">Save</button><button class="btn-sm line" onclick="closeEd()">Close</button></div>' +
+          '<div class="sub">Password</div><button class="btn-sm solid" style="width:100%;" onclick="setTempPw()">Reset password to Pinnacledarts1</button><button class="btn-sm line" style="width:100%;margin-top:8px;" onclick="resetPw()">Send reset email instead</button>' +
+          (self || p.is_admin ? '' : '<div class="sub">Remove</div><button class="x" onclick="removePlayer()">Remove player from the Academy</button>') + '</div>';
       }
 
       async function save() {
         var p = sel; if (!p) { return; }
-        var avgRaw = $('eAvg').value.trim();
-        var patch = { full_name: $('eName').value.trim(), phone: $('ePhone').value.trim() || null, hometown: $('eTown').value.trim() || null, starter_average: avgRaw === '' ? null : Number(avgRaw) };
+        var patch = { full_name: $('eName').value.trim() };
         if (!patch.full_name) { flash('err', 'Name cannot be empty.'); return; }
-        if (avgRaw !== '' && isNaN(patch.starter_average)) { flash('err', 'Starter average must be a number.'); return; }
         var wantAdmin = $('eAdmin').checked;
         if (wantAdmin !== !!p.is_admin) {
           if (!confirm((wantAdmin ? 'Make ' : 'Remove admin from ') + nameOf(p) + (wantAdmin ? ' an administrator? They will be able to see and change everything.' : '?'))) { return; }
@@ -118,17 +120,38 @@
         var r = await sbClient.from('profiles').update(patch).eq('id', p.id).select('id');
         if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
         if (!r.data || !r.data.length) { flash('err', 'Nothing changed. Supabase blocked the update (permissions on the profiles table).'); return; }
-        var g = links[p.id] || null;
-        if ((links[p.id] || null) !== g) {
-          var d = await sbClient.from('academy_league_players').delete().eq('player_id', p.id);
-          if (d.error) { flash('err', 'Details saved, but the group change failed: ' + d.error.message); return; }
-          if (g) {
-            var i = await sbClient.from('academy_league_players').insert([{ academy_league_id: g, player_id: p.id }]);
-            if (i.error) { flash('err', 'Details saved, but the group change failed: ' + i.error.message); load(); return; }
-          }
-        }
         flash('ok', nameOf(p) + ' saved.');
-        sel = null; $('editor').innerHTML = '';
+        load();
+      }
+
+      async function setTempPw() {
+        var p = sel; if (!p) { return; }
+        if (!confirm('Reset ' + nameOf(p) + "'s password to Pinnacledarts1? They will be asked to choose a new one when they sign in.")) { return; }
+        var r = await sbClient.functions.invoke('admin-user', { body: { action: 'set_password', user_id: p.id } });
+        if (r.error) {
+          var msg = r.error.message;
+          try { var j = await r.error.context.json(); if (j && j.error) { msg = j.error; } } catch (e) {}
+          flash('err', msg); return;
+        }
+        flash('ok', nameOf(p) + ' can now sign in with Pinnacledarts1 and will be asked to choose a new password.');
+      }
+      async function resetPw() {
+        var p = sel; if (!p || !p.email) { flash('err', 'No email address on record for this player.'); return; }
+        if (!confirm('Email a password reset link to ' + p.email + '?')) { return; }
+        var r = await sbClient.auth.resetPasswordForEmail(p.email, { redirectTo: window.location.origin + '/reset-password.html' });
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        flash('ok', 'Reset email sent to ' + p.email + '.');
+      }
+
+      async function removePlayer() {
+        var p = sel; if (!p) { return; }
+        if (!confirm('Remove ' + nameOf(p) + ' from the Academy?' + (p.access === 'both' ? ' They keep their Online access.' : ' They will no longer be able to sign in to the Academy.') + ' They are also taken out of their group. Their past results are kept.')) { return; }
+        var d = await sbClient.from('academy_league_players').delete().eq('player_id', p.id);
+        if (d.error) { flash('err', 'Error: ' + d.error.message); return; }
+        var r = await sbClient.from('profiles').update(p.access === 'both' ? { access: 'online', requested_access: 'online' } : { access_status: 'denied' }).eq('id', p.id).select('id');
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        if (!r.data || !r.data.length) { flash('err', 'Nothing changed. Supabase blocked the update.'); return; }
+        sel = null; flash('ok', nameOf(p) + ' removed.');
         load();
       }
 
