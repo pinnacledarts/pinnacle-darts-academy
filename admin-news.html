@@ -114,9 +114,9 @@
         if (f) {
           var ext = (f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
           var path = 'news-' + Date.now() + '.' + ext;
-          var up = await sbClient.storage.from('avatars').upload(path, f, { upsert: true });
+          var up = await sbClient.storage.from('news-images').upload(path, f, { upsert: true });
           if (up.error) { flash('err', 'Picture upload failed: ' + up.error.message); return; }
-          row.image_url = sbClient.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+          row.image_url = sbClient.storage.from('news-images').getPublicUrl(path).data.publicUrl;
         } else if ($('nNoImg') && $('nNoImg').checked) { row.image_url = null; }
         var r = sel === 'new' ? await sbClient.from('news').insert([row]) : await sbClient.from('news').update(row).eq('id', sel.id).select('id');
         if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
