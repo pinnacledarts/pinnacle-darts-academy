@@ -175,7 +175,7 @@
       var access = await PDA.getAccessState();
       if (access.state === 'ok') {
         document.getElementById('whoName').textContent = PDA.displayName(access.profile.full_name, access.profile.username);
-        if (access.isAdmin) { document.getElementById('adminTile').classList.remove('hidden'); }
+        if (access.isAdmin) { document.getElementById('adminTile').classList.remove('hidden'); sbClient.from('profiles').select('id', { count: 'exact', head: true }).eq('access_status', 'pending').in('requested_access', ['academy', 'both']).then(function (r) { if (r.count) { document.querySelector('#adminTile h2').innerHTML = 'Admin <span style="background:#e4be61;color:#111213;border-radius:999px;padding:1px 9px;font-size:13px;vertical-align:middle;margin-left:6px;">' + r.count + '</span>'; } }); }
         show('homeView');
       } else if (access.state === 'signed_out') {
         show('signinView');
