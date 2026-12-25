@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>News | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .search, .inp { width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; }
+      .search { margin-bottom: 14px; }
+      .search:focus, .inp:focus { border-color: var(--gold); outline: none; }
+      .req { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .req h3 { margin: 0; font-size: 16px; color: var(--cream); }
+      .req .em { color: var(--muted); font-size: 13px; }
+      .ed { background: var(--panel); border: 1px solid var(--gold); border-radius: 22px; padding: 22px 20px; margin-bottom: 24px; }
+      .ed h2 { margin: 0 0 4px; }
+      .ed label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+      .ed .actions { display: flex; gap: 10px; margin-top: 18px; }
+      .ed label.tog { color: var(--cream); display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; }
+      .tog input { width: 22px; height: 22px; accent-color: #e4be61; }
+      .sub { margin: 22px 0 8px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); font-weight: bold; }
+      .x { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 10px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+      .x:hover { border-color: #e65a50; color: #ff9d94; }
+      .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      textarea.inp { min-height: 150px; resize: vertical; }
+      .exp { color: #ff9d94; }
+      .msg { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: none; }
+      .msg.err { display: block; background: rgba(230,90,80,0.12); color: #ff9d94; border: 1px solid rgba(230,90,80,0.4); }
+      .msg.ok { display: block; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold); }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="admin.html">&larr; Back to Admin</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Admin</span>
+        <h1>News</h1>
+      </section>
+      <div class="msg" id="msg"></div>
+      <div id="editor"></div>
+      <button class="btn-sm solid" style="width:100%;margin-bottom:18px;" id="newBtn" type="button">Add news or announcement</button>
+      <div id="list"><p class="empty">Loading...</p></div>
+    </main>
+    <script>
+      var items = [], sel = null; // sel: null | 'new' | item
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
+      function today() { return new Date().toISOString().split('T')[0]; }
+      function expiry(a) { var d = new Date(a.article_date || a.created_at); d.setDate(d.getDate() + (a.duration_days || 30)); return d; }
+      function fmt(d) { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+
+      async function load() {
+        var r = await sbClient.from('news').select('*').or('section.eq.academy,section.eq.both').order('article_date', { ascending: false });
+        if (r.error) { flash('err', 'Could not load: ' + r.error.message); return; }
+        items = r.data || [];
+        renderList();
+      }
+      function renderList() {
+        var now = new Date();
+        $('list').innerHTML = items.length ? items.map(function(a) {
+          var ex = expiry(a), live = ex >= now;
+          return '<div class="req" onclick="edit(' + a.id + ')"><div><h3>' + esc(a.title) + '</h3><div class="em">' + (a.tag === 'announcement' ? 'Announcement' : 'News') + ' &middot; ' + fmt(a.article_date || a.created_at) + ' &middot; ' + (live ? 'shows until ' + fmt(ex) : '<span class="exp">expired ' + fmt(ex) + '</span>') + (a.section === 'both' ? ' &middot; Online too' : '') + '</div></div><span class="em">&rsaquo;</span></div>';
+        }).join('') : '<p class="empty">Nothing yet.</p>';
+      }
+
+      function edit(id) { sel = items.filter(function(a) { return a.id === id; })[0]; renderEditor(); window.scrollTo(0, 0); }
+      function closeEd() { sel = null; $('editor').innerHTML = ''; $('newBtn').classList.remove('hidden'); }
+      function renderEditor() {
+        var a = sel === 'new' ? { tag: 'news', article_date: today(), duration_days: 30, section: 'academy', title: '', content: '' } : sel;
+        $('newBtn').classList.add('hidden');
+        $('editor').innerHTML = '<div class="ed"><h2>' + (sel === 'new' ? 'New post' : 'Edit post') + '</h2>' +
+          '<label>Type</label><select class="inp" id="nTag"><option value="news"' + (a.tag !== 'announcement' ? ' selected' : '') + '>News</option><option value="announcement"' + (a.tag === 'announcement' ? ' selected' : '') + '>Announcement</option></select>' +
+          '<label>Title</label><input class="inp" id="nTitle" value="' + esc(a.title) + '">' +
+          '<label>Text</label><textarea class="inp" id="nText">' + esc(a.content) + '</textarea>' +
+          '<label>Picture (optional)' + (a.image_url ? ' &mdash; a picture is already attached' : '') + '</label><input class="inp" id="nFile" type="file" accept="image/*">' +
+          (a.image_url ? '<label class="tog"><input type="checkbox" id="nNoImg"> Remove the current picture</label>' : '') +
+          '<label>Date</label><input class="inp" id="nDate" type="date" value="' + esc(a.article_date ? String(a.article_date).slice(0, 10) : today()) + '">' +
+          '<label>Show for (days)</label><input class="inp" id="nDays" type="number" min="1" inputmode="numeric" value="' + esc(a.duration_days || 30) + '">' +
+          '<label>Who sees it</label><select class="inp" id="nSec"><option value="academy"' + (a.section !== 'both' ? ' selected' : '') + '>Academy only</option><option value="both"' + (a.section === 'both' ? ' selected' : '') + '>Academy and Online</option></select>' +
+          '<div class="actions"><button class="btn-sm solid" onclick="save()">Save</button><button class="btn-sm line" onclick="closeEd()">Cancel</button></div>' +
+          (sel === 'new' ? '' : '<div style="margin-top:14px;"><button class="x" onclick="del()">Delete this post</button></div>') + '</div>';
+      }
+
+      async function save() {
+        var title = $('nTitle').value.trim(), text = $('nText').value.trim();
+        if (!title || !text) { flash('err', 'Please add a title and some text.'); return; }
+        var days = parseInt($('nDays').value, 10);
+        if (!(days >= 1)) { flash('err', 'Show for at least 1 day.'); return; }
+        var row = { title: title, content: text, tag: $('nTag').value, article_date: $('nDate').value || today(), duration_days: days, section: $('nSec').value };
+        var f = $('nFile').files[0];
+        if (f) {
+          var ext = (f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+          var path = 'news-' + Date.now() + '.' + ext;
+          var up = await sbClient.storage.from('avatars').upload(path, f, { upsert: true });
+          if (up.error) { flash('err', 'Picture upload failed: ' + up.error.message); return; }
+          row.image_url = sbClient.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+        } else if ($('nNoImg') && $('nNoImg').checked) { row.image_url = null; }
+        var r = sel === 'new' ? await sbClient.from('news').insert([row]) : await sbClient.from('news').update(row).eq('id', sel.id).select('id');
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        if (sel !== 'new' && (!r.data || !r.data.length)) { flash('err', 'Nothing changed. Supabase blocked the update.'); return; }
+        flash('ok', 'Saved.'); closeEd(); load();
+      }
+      async function del() {
+        if (!confirm('Delete "' + sel.title + '" for good?')) { return; }
+        var r = await sbClient.from('news').delete().eq('id', sel.id);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        flash('ok', 'Deleted.'); closeEd(); load();
+      }
+
+      (async function () {
+        var access = await PDA.requireAccess({ admin: true });
+        if (!access) { return; }
+        $('signOutBtn').addEventListener('click', PDA.signOut);
+        $('newBtn').addEventListener('click', function() { sel = 'new'; renderEditor(); });
+        load();
+      })();
+    </script>
+  </body>
+</html>
