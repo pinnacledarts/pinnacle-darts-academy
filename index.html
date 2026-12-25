@@ -142,6 +142,19 @@
           </a>
 
         </nav>
+        <section id="sponsorsBox" class="hidden" style="margin:34px 0 10px;text-align:center;">
+          <style>
+            #sponsorsBox h2 { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin: 0 0 16px; }
+            #sponsorsBox .srow { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 14px; }
+            #sponsorsBox a, #sponsorsBox span.sp { background: #fff; border-radius: 14px; display: flex; align-items: center; justify-content: center; padding: 10px 16px; }
+            #sponsorsBox img { display: block; object-fit: contain; }
+            #sponsorsBox .main img { height: 90px; max-width: 280px; }
+            #sponsorsBox .medium img { height: 64px; max-width: 200px; }
+            #sponsorsBox .small img { height: 44px; max-width: 130px; }
+          </style>
+          <h2>Our sponsors</h2>
+          <div id="sponsorsList"></div>
+        </section>
       </div>
     </main>
 
@@ -171,12 +184,28 @@
       no_access: ['Academy access needed', 'This account does not have Academy access yet. You can request it below and an administrator will review your request.']
     };
 
+    async function loadSponsors() {
+      var r = await sbClient.from('academy_partners').select('*').order('sort_order').order('id');
+      var rows = r.data || [];
+      if (!rows.length) { return; }
+      function item(p) {
+        var img = '<img src="' + String(p.logo_url).replace(/"/g, '&quot;') + '" alt="' + String(p.name || '').replace(/"/g, '&quot;') + '">';
+        return p.link ? '<a href="' + String(p.link).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener">' + img + '</a>' : '<span class="sp">' + img + '</span>';
+      }
+      document.getElementById('sponsorsList').innerHTML = ['main', 'medium', 'small'].map(function (t) {
+        var g = rows.filter(function (p) { return p.tier === t; });
+        return g.length ? '<div class="srow ' + t + '">' + g.map(item).join('') + '</div>' : '';
+      }).join('');
+      document.getElementById('sponsorsBox').classList.remove('hidden');
+    }
+
     async function start() {
       var access = await PDA.getAccessState();
       if (access.state === 'ok') {
         document.getElementById('whoName').textContent = PDA.displayName(access.profile.full_name, access.profile.username);
         if (access.isAdmin) { document.getElementById('adminTile').classList.remove('hidden'); sbClient.from('profiles').select('id', { count: 'exact', head: true }).eq('access_status', 'pending').in('requested_access', ['academy', 'both']).then(function (r) { if (r.count) { document.querySelector('#adminTile h2').innerHTML = 'Admin <span style="background:#e4be61;color:#111213;border-radius:999px;padding:1px 9px;font-size:13px;vertical-align:middle;margin-left:6px;">' + r.count + '</span>'; } }); }
         show('homeView');
+        loadSponsors();
       } else if (access.state === 'signed_out') {
         show('signinView');
       } else {
