@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sponsors | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .search, .inp { width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; }
+      .search { margin-bottom: 14px; }
+      .search:focus, .inp:focus { border-color: var(--gold); outline: none; }
+      .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+      .tabs button { flex: 1; padding: 13px 0; font: inherit; font-size: 15px; font-weight: bold; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+      .tabs button.on { color: #111213; background: var(--gold); border-color: var(--gold); }
+      .sub { margin: 22px 0 8px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); font-weight: bold; }
+      .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #2a2b2e; font-size: 15px; }
+      .row:last-child { border-bottom: 0; }
+      .row img { height: 44px; max-width: 120px; object-fit: contain; border-radius: 6px; background: #0c0d0e; }
+      .x { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+      .x:hover { border-color: #e65a50; color: #ff9d94; }
+      .inline { display: flex; gap: 8px; }
+      .inline .inp { flex: 1; }
+      .req { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .req h3 { margin: 0; font-size: 16px; color: var(--cream); }
+      .req .em { color: var(--muted); font-size: 13px; }
+      .ed { background: var(--panel); border: 1px solid var(--gold); border-radius: 22px; padding: 22px 20px; margin-bottom: 24px; }
+      .ed h2 { margin: 0 0 4px; }
+      .ed label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+      .ed .actions { display: flex; gap: 10px; margin-top: 18px; }
+      .ed label.tog { color: var(--cream); display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; }
+      .tog input { width: 22px; height: 22px; accent-color: #e4be61; }
+      .msg { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: none; }
+      .msg.err { display: block; background: rgba(230,90,80,0.12); color: #ff9d94; border: 1px solid rgba(230,90,80,0.4); }
+      .msg.ok { display: block; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold); }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="admin.html">&larr; Back to Admin</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Admin</span>
+        <h1>Site sponsors</h1>
+      </section>
+      <div class="msg" id="msg"></div>
+      <div class="ed" style="border-color:var(--border);">
+        <h2>Add a sponsor</h2>
+        <label>Name</label><input class="inp" id="sName" placeholder="Sponsor name">
+        <label>Size</label>
+        <select class="inp" id="sTier">
+          <option value="main">Main sponsor (1 only, largest)</option>
+          <option value="medium">Medium (up to 2)</option>
+          <option value="small" selected>Small (as many as you like)</option>
+        </select>
+        <label>Website link (optional)</label><input class="inp" id="sLink" placeholder="www.example.co.uk">
+        <label>Logo image</label><input class="inp" id="sFile" type="file" accept="image/*">
+        <div class="actions"><button class="btn-sm solid" id="addBtn" type="button">Add sponsor</button></div>
+      </div>
+      <div id="list"><p class="empty">Loading...</p></div>
+    </main>
+    <script>
+      var items = [];
+      var TIERS = [['main', 'Main sponsor'], ['medium', 'Medium sponsors'], ['small', 'Small sponsors']];
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
+      function linkOf(v) { v = (v || '').trim(); if (!v) { return null; } return /^https?:\/\//i.test(v) ? v : 'https://' + v; }
+
+      function render() {
+        $('list').innerHTML = TIERS.map(function (t) {
+          var rows = items.filter(function (i) { return i.tier === t[0]; });
+          return '<div class="sub">' + t[1] + ' (' + rows.length + ')</div>' + (rows.length ? '<div class="req" style="display:block;cursor:default;padding:6px 18px;">' + rows.map(function (i) {
+            return '<div class="row"><div style="display:flex;align-items:center;gap:12px;min-width:0;"><img src="' + esc(i.logo_url) + '" alt=""><span>' + esc(i.name || '') + '</span></div><button class="x" onclick="removeItem(' + i.id + ')">Remove</button></div>';
+          }).join('') + '</div>' : '<p class="empty" style="padding:4px 0;">None.</p>');
+        }).join('');
+      }
+      async function load() {
+        var r = await sbClient.from('academy_partners').select('*').order('sort_order').order('id');
+        if (r.error) { $('list').innerHTML = '<p class="empty">Could not load: ' + esc(r.error.message) + ' (have you run the SQL step?)</p>'; return; }
+        items = r.data || []; render();
+      }
+      async function addItem() {
+        var name = $('sName').value.trim(), tier = $('sTier').value, f = $('sFile').files[0];
+        if (!name) { flash('err', 'Enter the sponsor name.'); return; }
+        if (!f) { flash('err', 'Choose a logo image.'); return; }
+        var have = items.filter(function (i) { return i.tier === tier; }).length;
+        if (tier === 'main' && have >= 1) { flash('err', 'There is already a main sponsor. Remove it first.'); return; }
+        if (tier === 'medium' && have >= 2) { flash('err', 'There are already 2 medium sponsors. Remove one first.'); return; }
+        $('addBtn').disabled = true;
+        var ext = (f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+        var path = 'academy_partner_' + Date.now() + '.' + ext;
+        var up = await sbClient.storage.from('sponsor-logos').upload(path, f);
+        if (up.error) { flash('err', 'Upload failed: ' + up.error.message); $('addBtn').disabled = false; return; }
+        var url = sbClient.storage.from('sponsor-logos').getPublicUrl(path).data.publicUrl;
+        var r = await sbClient.from('academy_partners').insert([{ name: name, tier: tier, link: linkOf($('sLink').value), logo_url: url, sort_order: items.length + 1 }]);
+        $('addBtn').disabled = false;
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        $('sName').value = ''; $('sLink').value = ''; $('sFile').value = '';
+        flash('ok', 'Sponsor added.'); load();
+      }
+      async function removeItem(id) {
+        if (!confirm('Remove this sponsor from the home page?')) { return; }
+        var r = await sbClient.from('academy_partners').delete().eq('id', id);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        load();
+      }
+      (async function () {
+        var access = await PDA.requireAccess({ admin: true });
+        if (!access) { return; }
+        $('signOutBtn').addEventListener('click', PDA.signOut);
+        $('addBtn').addEventListener('click', addItem);
+        load();
+      })();
+    </script>
+  </body>
+</html>
