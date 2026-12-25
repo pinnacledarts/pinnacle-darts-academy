@@ -18,8 +18,8 @@
   async function getAccessState() {
     var sessionResult = await client.auth.getSession();
     var session = sessionResult.data ? sessionResult.data.session : null;
-    if (!session) { return { state: 'signed_out' }; }
-    var profileResult = await client.from('profiles').select('full_name, username, access, access_status, is_admin').eq('id', session.user.id).single();
+if (!session) { return { state: 'signed_out' }; }
+    if (session.user.user_metadata && session.user.user_metadata.must_change_password) { window.location.href = 'change-password.html'; return { state: 'must_change', session: session }; }    var profileResult = await client.from('profiles').select('full_name, username, access, access_status, is_admin').eq('id', session.user.id).single();
     var profile = profileResult.data;
     if (!profile) { return { state: 'no_access', session: session }; }
     var result = { session: session, profile: profile, isAdmin: !!profile.is_admin };
