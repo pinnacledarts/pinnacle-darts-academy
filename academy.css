@@ -156,6 +156,5 @@ details.forgot p { color: var(--muted); font-size: 14px; line-height: 1.5; margi
 .link-gold { color: var(--gold); }
 .state-card { text-align: left; }
 .state-card h1 { font-size: 28px; }
-body::before { content: ''; position: fixed; bottom: -120px; right: -80px; width: 520px; height: 520px; background: url('logo-watermark.png') center / contain no-repeat; opacity: 0.15; pointer-events: none; z-index: 0; }
-.wrap { position: relative; z-index: 1; }
+body::before { content: ''; position: fixed; bottom: -120px; right: -80px; width: 520px; height: 520px; background: var(--gold); -webkit-mask: url('logo-watermark.png') center / contain no-repeat; mask: url('logo-watermark.png') center / contain no-repeat; opacity: 0.08; pointer-events: none; z-index: 0; }.wrap { position: relative; z-index: 1; }
 @media (max-width: 700px) { body::before { width: 420px; height: 420px; bottom: -90px; right: -70px; } }
