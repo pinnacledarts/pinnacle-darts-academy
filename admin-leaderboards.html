@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leaderboards | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .search, .inp { width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; }
+      .search { margin-bottom: 14px; }
+      .search:focus, .inp:focus { border-color: var(--gold); outline: none; }
+      .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+      .tabs button { flex: 1; padding: 13px 0; font: inherit; font-size: 15px; font-weight: bold; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+      .tabs button.on { color: #111213; background: var(--gold); border-color: var(--gold); }
+      .sub { margin: 22px 0 8px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); font-weight: bold; }
+      .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #2a2b2e; font-size: 15px; }
+      .row:last-child { border-bottom: 0; }
+      .row img { height: 44px; max-width: 120px; object-fit: contain; border-radius: 6px; background: #0c0d0e; }
+      .x { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+      .x:hover { border-color: #e65a50; color: #ff9d94; }
+      .inline { display: flex; gap: 8px; }
+      .inline .inp { flex: 1; }
+      .req { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .req h3 { margin: 0; font-size: 16px; color: var(--cream); }
+      .req .em { color: var(--muted); font-size: 13px; }
+      .ed { background: var(--panel); border: 1px solid var(--gold); border-radius: 22px; padding: 22px 20px; margin-bottom: 24px; }
+      .ed h2 { margin: 0 0 4px; }
+      .ed label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+      .ed .actions { display: flex; gap: 10px; margin-top: 18px; }
+      .ed label.tog { color: var(--cream); display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; }
+      .tog input { width: 22px; height: 22px; accent-color: #e4be61; }
+      .msg { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: none; }
+      .msg.err { display: block; background: rgba(230,90,80,0.12); color: #ff9d94; border: 1px solid rgba(230,90,80,0.4); }
+      .msg.ok { display: block; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold); }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="admin.html">&larr; Back to Admin</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Admin</span>
+        <h1>Leaderboards</h1>
+      </section>
+      <div class="msg" id="msg"></div>
+      <div class="tabs">
+        <button type="button" id="tabBoards" class="on">Boards</button>
+        <button type="button" id="tabHidden">Hidden players</button>
+      </div>
+      <div id="boardsView">
+        <p style="color:var(--muted);font-size:14px;margin:0 0 14px;">Switch boards on or off for players. Reset starts a board again from today; older results are kept, just not counted.</p>
+        <div id="boardList"><p class="empty">Loading...</p></div>
+      </div>
+      <div id="hiddenView" class="hidden">
+        <p style="color:var(--muted);font-size:14px;margin:0 0 14px;">Hidden players don't appear on any Academy leaderboard. Their results are kept.</p>
+        <input class="search" id="search" placeholder="Search players to hide...">
+        <div id="hideList"></div>
+        <div class="sub">Currently hidden</div>
+        <div id="hiddenList"><p class="empty">None.</p></div>
+      </div>
+    </main>
+    <script>
+      var BOARDS = [
+        { key: 'average', label: 'Highest Academy average', reset: false },
+        { key: 'checkout', label: 'Highest checkout', reset: false },
+        { key: 'wins', label: 'Most match wins', reset: false },
+        { key: 'matches', label: 'Most matches played', reset: false },
+        { key: 'tournament_wins', label: 'Tournament wins', reset: true },
+        { key: 'league_wins', label: 'League wins', reset: true },
+        { key: 'nine_dart', label: '9 Dart challenge (total)', reset: true },
+        { key: 'most_171', label: 'Most 171+', reset: true },
+        { key: 'points', label: 'Academy points', reset: true },
+        { key: 'drill', label: 'Best drill score', reset: true }
+      ];
+      var settings = {}, hidden = {}, players = [];
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
+
+      function renderBoards() {
+        $('boardList').innerHTML = BOARDS.map(function (b) {
+          var s = settings[b.key] || {}, on = s.enabled !== false;
+          var note = s.reset_at ? 'Counting from ' + new Date(s.reset_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : (b.reset ? 'Counting all results' : 'Running total, cannot be reset');
+          return '<div class="req" style="cursor:default;"><div><h3>' + esc(b.label) + '</h3><div class="em">' + (on ? 'Showing' : 'Hidden') + ' &middot; ' + note + '</div></div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;"><button class="x" onclick="toggleBoard(\'' + b.key + '\')">' + (on ? 'Hide' : 'Show') + '</button>' +
+            (b.reset ? '<button class="x" onclick="resetBoard(\'' + b.key + '\')">Reset</button>' : '') + '</div></div>';
+        }).join('');
+      }
+      async function saveSetting(key, fields) {
+        var cur = settings[key] || { board_key: key, enabled: true, reset_at: null };
+        var row = { board_key: key, enabled: cur.enabled !== false, reset_at: cur.reset_at || null };
+        for (var k in fields) { row[k] = fields[k]; }
+        var r = await sbClient.from('academy_leaderboard_settings').upsert(row);
+        if (r.error) { flash('err', 'Could not save: ' + r.error.message); return false; }
+        settings[key] = row; renderBoards(); return true;
+      }
+      async function toggleBoard(key) {
+        var on = !(settings[key] && settings[key].enabled === false);
+        await saveSetting(key, { enabled: !on });
+      }
+      async function resetBoard(key) {
+        var b = BOARDS.filter(function (x) { return x.key === key; })[0];
+        if (!confirm('Reset "' + b.label + '"? It will start again from now. Old results are kept but no longer counted.')) { return; }
+        if (await saveSetting(key, { reset_at: new Date().toISOString() })) { flash('ok', b.label + ' has been reset.'); }
+      }
+
+      function renderHidden() {
+        var ids = Object.keys(hidden);
+        $('hiddenList').innerHTML = ids.length ? ids.map(function (id) {
+          var p = players.filter(function (x) { return x.id === id; })[0];
+          return '<div class="row"><span>' + esc(p ? p.name : 'Player') + '</span><button class="x" onclick="unhide(\'' + id + '\')">Show again</button></div>';
+        }).join('') : '<p class="empty">None.</p>';
+        var q = $('search').value.trim().toLowerCase();
+        var list = q ? players.filter(function (p) { return !hidden[p.id] && p.name.toLowerCase().indexOf(q) !== -1; }).slice(0, 8) : [];
+        $('hideList').innerHTML = list.map(function (p) {
+          return '<div class="row"><span>' + esc(p.name) + '</span><button class="x" onclick="hidePlayer(\'' + p.id + '\')">Hide</button></div>';
+        }).join('');
+      }
+      async function hidePlayer(id) {
+        var r = await sbClient.from('academy_leaderboard_hidden').insert([{ player_id: id }]);
+        if (r.error) { flash('err', 'Could not hide: ' + r.error.message); return; }
+        hidden[id] = true; renderHidden();
+      }
+      async function unhide(id) {
+        var r = await sbClient.from('academy_leaderboard_hidden').delete().eq('player_id', id);
+        if (r.error) { flash('err', 'Could not update: ' + r.error.message); return; }
+        delete hidden[id]; renderHidden();
+      }
+      function showTab(t) {
+        $('tabBoards').classList.toggle('on', t === 'b'); $('tabHidden').classList.toggle('on', t === 'h');
+        $('boardsView').classList.toggle('hidden', t !== 'b'); $('hiddenView').classList.toggle('hidden', t !== 'h');
+      }
+      (async function () {
+        var access = await PDA.requireAccess({ admin: true });
+        if (!access) { return; }
+        $('signOutBtn').addEventListener('click', PDA.signOut);
+        $('tabBoards').addEventListener('click', function () { showTab('b'); });
+        $('tabHidden').addEventListener('click', function () { showTab('h'); });
+        $('search').addEventListener('input', renderHidden);
+        var a = await sbClient.from('academy_leaderboard_settings').select('*');
+        if (a.error) { $('boardList').innerHTML = '<p class="empty">Could not load: ' + esc(a.error.message) + ' (have you run the SQL step?)</p>'; return; }
+        (a.data || []).forEach(function (x) { settings[x.board_key] = x; });
+        var h = await sbClient.from('academy_leaderboard_hidden').select('player_id');
+        (h.data || []).forEach(function (x) { hidden[x.player_id] = true; });
+        var p = await sbClient.from('profiles').select('id, full_name, username, is_bye').or('access.eq.academy,access.eq.both').order('full_name');
+        players = (p.data || []).filter(function (x) { return !x.is_bye; }).map(function (x) { return { id: x.id, name: x.full_name || x.username || 'Player' }; });
+        renderBoards(); renderHidden();
+      })();
+    </script>
+  </body>
+</html>
