@@ -62,6 +62,8 @@
     <script>
       var me = null, settings = {}, hiddenIds = {};
       var BOARDS = [
+        { key: 'average', label: '3-dart average', unit: 'Average' },
+        { key: 'checkout', label: 'Highest checkout', unit: 'Checkout' },
         { key: 'wins', label: 'Most match wins', unit: 'Wins' },
         { key: 'matches', label: 'Most matches played', unit: 'Played' },
         { key: 'nine_dart', label: '9 Dart challenge (total)', unit: 'Total' },
@@ -94,6 +96,26 @@
         $('boardBox').innerHTML = rows.length ? rows.map(function (r, i) {
           return '<div class="lrow' + (r.id === me ? ' me' : '') + '"><div class="rank">' + (i + 1) + '</div><div class="nm">' + esc(r.name) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</div><div class="sc">' + esc(r.value) + '</div></div>';
         }).join('') : '<p class="empty" style="padding:0 20px;">No data yet for this leaderboard.</p>';
+      }
+      async function visitBoard(kind, key) {
+        var map = await playerMap();
+        var r = await sbClient.from('academy_live_matches').select('*').eq('status', 'completed');
+        var ids = (r.data || []).filter(function (m) { return afterReset(key, m.completed_at || m.finished_at || m.updated_at || m.created_at); }).map(function (m) { return m.id; });
+        var pts = {}, darts = {}, n = {}, best = {};
+        for (var i = 0; i < ids.length; i += 100) {
+          var v = await sbClient.from('academy_live_visits').select('*').in('match_id', ids.slice(i, i + 100));
+          (v.data || []).forEach(function (x) {
+            if (!map[x.player_id]) { return; }
+            if (!x.is_bust) { pts[x.player_id] = (pts[x.player_id] || 0) + x.score; }
+            darts[x.player_id] = (darts[x.player_id] || 0) + (x.darts_used || 3);
+            n[x.player_id] = (n[x.player_id] || 0) + 1;
+            if (x.is_checkout && !x.is_bust && (!best[x.player_id] || x.score > best[x.player_id])) { best[x.player_id] = x.score; }
+          });
+        }
+        var rows = kind === 'average'
+          ? Object.keys(pts).filter(function (id) { return n[id] >= 9 && darts[id] > 0; }).map(function (id) { return { id: id, name: map[id], value: Math.round(pts[id] / darts[id] * 3 * 100) / 100 }; })
+          : Object.keys(best).map(function (id) { return { id: id, name: map[id], value: best[id] }; });
+        show(rows);
       }
       async function matchBoard(kind, key) {
         var map = await playerMap();
@@ -136,7 +158,8 @@
         var k = $('boardSelect').value;
         $('drillSelect').classList.toggle('hidden', k !== 'drill');
         $('boardBox').innerHTML = '<p class="empty" style="padding:0 20px;">Loading...</p>';
-        if (k === 'wins' || k === 'matches') { await matchBoard(k, k); }
+        if (k === 'average' || k === 'checkout') { await visitBoard(k, k); }
+        else if (k === 'wins' || k === 'matches') { await matchBoard(k, k); }
         else if (k === 'nine_dart') { await sessionBoard(['nine_dart_challenge'], k); }
         else if (k === 'most_171') { await sessionBoard(['score_171_plus'], k); }
         else if (k === 'points') { await sessionBoard(['attendance', 'attitude', 'match_win', 'break_throw', 'nine_dart_challenge', 'over_100_checkout', 'score_171_plus', 'bonus_points'], k); }
