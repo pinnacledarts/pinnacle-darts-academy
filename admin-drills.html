@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drills | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .search, .inp { width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; }
+      .search { margin-bottom: 14px; }
+      .search:focus, .inp:focus { border-color: var(--gold); outline: none; }
+      .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+      .tabs button { flex: 1; padding: 13px 0; font: inherit; font-size: 15px; font-weight: bold; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+      .tabs button.on { color: #111213; background: var(--gold); border-color: var(--gold); }
+      .trow { background: var(--input); border: 1px solid var(--border); border-radius: 16px; padding: 14px 14px 12px; margin-bottom: 12px; }
+      .trow.sub-row { border-color: var(--gold); }
+      .trow .mini { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+      .orow { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+      .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      textarea.inp { min-height: 80px; resize: vertical; }
+      .sub { margin: 22px 0 8px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); font-weight: bold; }
+      .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #2a2b2e; font-size: 15px; }
+      .row:last-child { border-bottom: 0; }
+      .row img { height: 44px; max-width: 120px; object-fit: contain; border-radius: 6px; background: #0c0d0e; }
+      .x { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+      .x:hover { border-color: #e65a50; color: #ff9d94; }
+      .inline { display: flex; gap: 8px; }
+      .inline .inp { flex: 1; }
+      .req { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .req h3 { margin: 0; font-size: 16px; color: var(--cream); }
+      .req .em { color: var(--muted); font-size: 13px; }
+      .ed { background: var(--panel); border: 1px solid var(--gold); border-radius: 22px; padding: 22px 20px; margin-bottom: 24px; }
+      .ed h2 { margin: 0 0 4px; }
+      .ed label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+      .ed .actions { display: flex; gap: 10px; margin-top: 18px; }
+      .ed label.tog { color: var(--cream); display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; }
+      .tog input { width: 22px; height: 22px; accent-color: #e4be61; }
+      .msg { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: none; }
+      .msg.err { display: block; background: rgba(230,90,80,0.12); color: #ff9d94; border: 1px solid rgba(230,90,80,0.4); }
+      .msg.ok { display: block; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold); }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="admin.html">&larr; Back to Admin</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Admin</span>
+        <h1>Drills</h1>
+      </section>
+      <div class="msg" id="msg"></div>
+      <div class="tabs">
+        <button type="button" id="tabDrills" class="on">Drills</button>
+        <button type="button" id="tabAtt">Attempts</button>
+      </div>
+      <div id="drillsView">
+        <div id="editor"></div>
+        <button class="btn-sm solid" style="width:100%;margin-bottom:18px;" id="newBtn" type="button">Add a new drill</button>
+        <div id="list"><p class="empty">Loading...</p></div>
+      </div>
+      <div id="attView" class="hidden">
+        <div class="ed" style="border-color:var(--border);">
+          <label style="margin-top:0;">Player</label><select class="inp" id="fPlayer"></select>
+          <label>Date</label><input class="inp" id="fDate" type="date">
+          <div class="actions"><button class="btn-sm line" id="fClear" type="button">Clear filters</button><button class="btn-sm line" id="fDelSel" type="button">Delete selected</button></div>
+          <p class="em" id="selCount" style="color:var(--muted);font-size:13px;margin:10px 0 0;">0 selected</p>
+        </div>
+        <div id="attList"><p class="empty">Loading...</p></div>
+      </div>
+    </main>
+    <script>
+      var drillsData = [], attemptsData = [], editingDrillId = null, editingOriginalTargetCount = 0, savingDrill = false;
+      var drillTargetCount = 0, scoreOptionCounts = {}, gradeBandCount = 0;
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
+      function nameOf(p) { return (p && (p.full_name || p.username)) || 'Unknown'; }
+
+      /* ---------- Drill list ---------- */
+      async function loadDrills() {
+        var r = await sbClient.from('drills').select('*, drill_targets(id, target_name, sort_order, is_subtitle, entry_type, drill_score_options(id, label, points, sort_order))').or('section.eq.academy,section.eq.both').order('created_at', { ascending: false });
+        if (r.error) { flash('err', 'Could not load drills: ' + r.error.message); return; }
+        drillsData = r.data || [];
+        $('list').innerHTML = drillsData.length ? drillsData.map(function(d) {
+          var n = (d.drill_targets || []).filter(function(t) { return !t.is_subtitle; }).length;
+          return '<div class="req" onclick="editDrill(' + d.id + ')"><div><h3>' + esc(d.title) + '</h3><div class="em">' + n + ' target' + (n === 1 ? '' : 's') + (d.section === 'both' ? ' &middot; also shown on Online' : '') + '</div></div><span class="em">&rsaquo;</span></div>';
+        }).join('') : '<p class="empty">No drills yet.</p>';
+      }
+
+      /* ---------- Editor ---------- */
+      function newDrill() {
+        editingDrillId = null; editingOriginalTargetCount = 0;
+        openEditor({ title: '', description: '', section: 'academy', starting_score: 0, stay_until_hit: false, grade_bands: [], drill_targets: [] });
+      }
+      function openEditor(d) {
+        $('newBtn').classList.add('hidden');
+        drillTargetCount = 0; gradeBandCount = 0; scoreOptionCounts = {};
+        $('editor').innerHTML = '<div class="ed"><h2>' + (editingDrillId ? 'Edit drill' : 'New drill') + '</h2>' +
+          '<label>Title</label><input class="inp" id="drillTitle" value="' + esc(d.title) + '">' +
+          '<label>Description (optional)</label><textarea class="inp" id="drillDescription" rows="3">' + esc(d.description) + '</textarea>' +
+          '<label>Visible to</label><select class="inp" id="drillSection"><option value="academy"' + (d.section !== 'both' ? ' selected' : '') + '>Academy only</option><option value="both"' + (d.section === 'both' ? ' selected' : '') + '>Academy and Online</option></select>' +
+          '<label>Starting score</label><input class="inp" id="drillStartingScore" type="number" step="any" value="' + esc(d.starting_score != null ? d.starting_score : 0) + '">' +
+          '<label class="tog"><input type="checkbox" id="drillStayUntilHit"' + (d.stay_until_hit ? ' checked' : '') + '> Stay on each target until the player taps "Got it"</label>' +
+          '<div class="sub">Targets</div><div id="drillTargetsList"></div>' +
+          '<div class="actions"><button class="btn-sm line" type="button" onclick="addDrillTargetRow()">+ Target</button><button class="btn-sm line" type="button" onclick="addDrillSubtitleRow()">+ Subtitle</button></div>' +
+          '<div class="sub">Grading (optional)</div><p style="color:var(--muted);font-size:13px;margin:0 0 8px;">Players see a grade at the end, based on the highest minimum score their total reaches.</p>' +
+          '<div id="drillGradeBandsList"></div><button class="btn-sm line" style="padding:12px 18px;" type="button" onclick="addGradeBandRow()">+ Grade band</button>' +
+          '<div class="actions" style="margin-top:22px;"><button class="btn-sm solid" id="saveDrillBtn" onclick="saveDrill()">' + (editingDrillId ? 'Update drill' : 'Create drill') + '</button><button class="btn-sm line" onclick="closeEditor()">Cancel</button></div>' +
+          (editingDrillId ? '<div style="margin-top:14px;"><button class="x" onclick="deleteDrill()">Delete this drill</button></div>' : '') + '</div>';
+        (d.grade_bands || []).forEach(function(gb) { addGradeBandRow(gb.label, gb.min); });
+        (d.drill_targets || []).slice().sort(function(a, b) { return a.sort_order - b.sort_order; }).forEach(function(t) {
+          if (t.is_subtitle) {
+            addDrillSubtitleRow();
+            $('subtitleName' + drillTargetCount).value = t.target_name || '';
+            $('subtitleDescription' + drillTargetCount).value = t.description || '';
+            return;
+          }
+          addDrillTargetRow();
+          var idx = drillTargetCount;
+          $('targetName' + idx).value = t.target_name || '';
+          $('targetEntryType' + idx).value = t.entry_type || 'dropdown';
+          toggleEntryType(idx);
+          if (t.entry_type === 'random_checkout') {
+            $('targetRounds' + idx).value = t.repeat_count || 10;
+            $('targetCheckoutMin' + idx).value = t.checkout_min != null ? t.checkout_min : 2;
+            $('targetCheckoutMax' + idx).value = t.checkout_max != null ? t.checkout_max : 170;
+          }
+          $('scoreOptionsList' + idx).innerHTML = ''; scoreOptionCounts[idx] = 0;
+          (t.drill_score_options || []).slice().sort(function(a, b) { return a.sort_order - b.sort_order; }).forEach(function(o) {
+            addScoreOptionRow(idx);
+            var oi = scoreOptionCounts[idx];
+            $('scoreLabel' + idx + '_' + oi).value = o.label || '';
+            $('scorePoints' + idx + '_' + oi).value = o.points != null ? o.points : '';
+          });
+        });
+        if (!editingDrillId) { addDrillTargetRow(); }
+        window.scrollTo(0, 0);
+      }
+      function closeEditor() { editingDrillId = null; $('editor').innerHTML = ''; $('newBtn').classList.remove('hidden'); }
+
+      async function editDrill(id) {
+        var r = await sbClient.from('drills').select('*, drill_targets(id, target_name, sort_order, is_subtitle, entry_type, repeat_count, checkout_min, checkout_max, description, drill_score_options(id, label, points, sort_order))').eq('id', id).single();
+        if (r.error || !r.data) { flash('err', 'Could not load that drill.'); return; }
+        editingDrillId = id; editingOriginalTargetCount = (r.data.drill_targets || []).length;
+        openEditor(r.data);
+      }
+
+      function insertRow(row, afterIdx) {
+        var c = $('drillTargetsList');
+        var ref = afterIdx ? $('drillTargetRow' + afterIdx) : null;
+        if (ref) { c.insertBefore(row, ref.nextSibling); } else { c.appendChild(row); }
+      }
+      function addDrillTargetRow(afterIdx) {
+        drillTargetCount++; var idx = drillTargetCount;
+        var row = document.createElement('div');
+        row.className = 'trow'; row.id = 'drillTargetRow' + idx; row.setAttribute('data-type', 'target');
+        row.innerHTML =
+          '<label style="margin-top:0;">Target name</label><input class="inp" id="targetName' + idx + '" placeholder="e.g. Bullseye">' +
+          '<label>Score type</label><select class="inp" id="targetEntryType' + idx + '" onchange="toggleEntryType(' + idx + ')"><option value="dropdown">Pick from set scores</option><option value="manual">Player types a number</option><option value="random_checkout">Random checkout rounds</option></select>' +
+          '<div id="roundsSection' + idx + '" style="display:none;"><label>Number of rounds</label><input class="inp" type="number" id="targetRounds' + idx + '" value="10" min="1">' +
+          '<div class="two"><div><label>Min checkout</label><input class="inp" type="number" id="targetCheckoutMin' + idx + '" value="2" min="2" max="170"></div><div><label>Max checkout</label><input class="inp" type="number" id="targetCheckoutMax' + idx + '" value="170" min="2" max="170"></div></div></div>' +
+          '<div id="dropdownSection' + idx + '"><div class="sub" style="margin-top:14px;">Score options</div><div id="scoreOptionsList' + idx + '"></div><button class="btn-sm line" style="padding:12px 18px;" type="button" onclick="addScoreOptionRow(' + idx + ')">+ Score option</button></div>' +
+          '<div class="mini">' +
+          '<button class="x" type="button" onclick="moveDrillRow(' + idx + ', -1)">&uarr;</button><button class="x" type="button" onclick="moveDrillRow(' + idx + ', 1)">&darr;</button>' +
+          '<button class="x" type="button" onclick="addDrillTargetRow(' + idx + ')">+ Target below</button><button class="x" type="button" onclick="addDrillSubtitleRow(' + idx + ')">+ Subtitle below</button>' +
+          '<button class="x" type="button" onclick="removeRow(' + idx + ')">Remove</button></div>';
+        insertRow(row, afterIdx);
+        addScoreOptionRow(idx);
+      }
+      function addDrillSubtitleRow(afterIdx) {
+        drillTargetCount++; var idx = drillTargetCount;
+        var row = document.createElement('div');
+        row.className = 'trow sub-row'; row.id = 'drillTargetRow' + idx; row.setAttribute('data-type', 'subtitle');
+        row.innerHTML =
+          '<label style="margin-top:0;">Subtitle text</label><input class="inp" id="subtitleName' + idx + '" placeholder="e.g. Round 1">' +
+          '<label>Description (optional)</label><textarea class="inp" id="subtitleDescription' + idx + '" rows="2"></textarea>' +
+          '<div class="mini"><button class="x" type="button" onclick="moveDrillRow(' + idx + ', -1)">&uarr;</button><button class="x" type="button" onclick="moveDrillRow(' + idx + ', 1)">&darr;</button>' +
+          '<button class="x" type="button" onclick="addDrillTargetRow(' + idx + ')">+ Target below</button><button class="x" type="button" onclick="addDrillSubtitleRow(' + idx + ')">+ Subtitle below</button>' +
+          '<button class="x" type="button" onclick="removeRow(' + idx + ')">Remove</button></div>';
+        insertRow(row, afterIdx);
+      }
+      function removeRow(idx) { var r = $('drillTargetRow' + idx); if (r) { r.remove(); } }
+      function moveDrillRow(idx, dir) {
+        var row = $('drillTargetRow' + idx); if (!row) { return; }
+        if (dir === -1 && row.previousElementSibling) { row.parentNode.insertBefore(row, row.previousElementSibling); }
+        else if (dir === 1 && row.nextElementSibling) { row.parentNode.insertBefore(row.nextElementSibling, row); }
+      }
+      function toggleEntryType(idx) {
+        var type = $('targetEntryType' + idx).value;
+        $('dropdownSection' + idx).style.display = type === 'dropdown' ? 'block' : 'none';
+        $('roundsSection' + idx).style.display = type === 'random_checkout' ? 'block' : 'none';
+      }
+      function addScoreOptionRow(targetIdx) {
+        scoreOptionCounts[targetIdx] = (scoreOptionCounts[targetIdx] || 0) + 1;
+        var oi = scoreOptionCounts[targetIdx];
+        var row = document.createElement('div');
+        row.className = 'orow'; row.id = 'scoreOptRow' + targetIdx + '_' + oi;
+        row.innerHTML = '<input class="inp" id="scoreLabel' + targetIdx + '_' + oi + '" placeholder="Label (e.g. Hit)"><input class="inp" type="number" step="any" id="scorePoints' + targetIdx + '_' + oi + '" placeholder="Points" style="max-width:110px;"><button class="x" type="button" onclick="this.parentNode.remove()">&#10005;</button>';
+        $('scoreOptionsList' + targetIdx).appendChild(row);
+      }
+      function addGradeBandRow(label, minScore) {
+        gradeBandCount++; var idx = gradeBandCount;
+        var row = document.createElement('div');
+        row.className = 'orow'; row.id = 'gradeBandRow' + idx;
+        row.innerHTML = '<input class="inp" id="gradeBandLabel' + idx + '" placeholder="e.g. Gold" value="' + esc(label || '') + '"><input class="inp" type="number" step="any" id="gradeBandMin' + idx + '" placeholder="Min score" value="' + (minScore != null ? esc(minScore) : '') + '" style="max-width:130px;"><button class="x" type="button" onclick="this.parentNode.remove()">&#10005;</button>';
+        $('drillGradeBandsList').appendChild(row);
+      }
+      function collectGradeBands() {
+        var bands = [];
+        document.querySelectorAll('#drillGradeBandsList > div').forEach(function(row) {
+          var idx = row.id.replace('gradeBandRow', '');
+          var label = $('gradeBandLabel' + idx).value.trim(), minRaw = $('gradeBandMin' + idx).value.trim();
+          if (!label || minRaw === '') { return; }
+          var min = parseFloat(minRaw); if (isNaN(min)) { return; }
+          bands.push({ label: label, min: min });
+        });
+        bands.sort(function(a, b) { return a.min - b.min; });
+        return bands;
+      }
+
+      /* ---------- Save / delete drill (same rules as the Online admin) ---------- */
+      async function saveDrill() {
+        if (savingDrill) { return; }
+        var title = $('drillTitle').value.trim();
+        if (!title) { flash('err', 'Please enter a drill title.'); return; }
+        var targetRows = document.querySelectorAll('#drillTargetsList > div');
+        if (!targetRows.length) { flash('err', 'Please add at least one target.'); return; }
+        if (editingDrillId && editingOriginalTargetCount > 0 && targetRows.length < editingOriginalTargetCount) {
+          if (!confirm('This drill originally had ' + editingOriginalTargetCount + ' rows but you are saving only ' + targetRows.length + '. Anything not shown will be permanently deleted. Continue?')) { return; }
+        }
+        savingDrill = true;
+        var btn = $('saveDrillBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+        try {
+          var description = $('drillDescription').value.trim();
+          var section = $('drillSection').value;
+          var startingScore = parseFloat($('drillStartingScore').value) || 0;
+          var stayUntilHit = $('drillStayUntilHit').checked;
+          var gradeBands = collectGradeBands();
+          var fields = { title: title, description: description || null, section: section, starting_score: startingScore, stay_until_hit: stayUntilHit, grade_bands: gradeBands.length ? gradeBands : null };
+          var drillId;
+          if (editingDrillId) {
+            var u = await sbClient.from('drills').update(fields).eq('id', editingDrillId);
+            if (u.error) { flash('err', 'Error updating drill: ' + u.error.message); return; }
+            drillId = editingDrillId;
+            await sbClient.from('drill_targets').delete().eq('drill_id', drillId);
+          } else {
+            var ins = await sbClient.from('drills').insert([fields]).select();
+            if (ins.error || !ins.data) { flash('err', 'Error creating drill: ' + (ins.error ? ins.error.message : 'unknown')); return; }
+            drillId = ins.data[0].id;
+          }
+          var order = 0;
+          for (var i = 0; i < targetRows.length; i++) {
+            var row = targetRows[i], type = row.getAttribute('data-type'), ti = row.id.replace('drillTargetRow', '');
+            if (type === 'subtitle') {
+              var st = $('subtitleName' + ti).value.trim(); if (!st) { continue; }
+              order++;
+              await sbClient.from('drill_targets').insert([{ drill_id: drillId, target_name: st, description: $('subtitleDescription' + ti).value.trim() || null, sort_order: order, is_subtitle: true }]);
+              continue;
+            }
+            var tn = $('targetName' + ti).value.trim(); if (!tn) { continue; }
+            var et = $('targetEntryType' + ti).value;
+            var rc = et === 'random_checkout' ? (parseInt($('targetRounds' + ti).value) || 1) : 1;
+            var cmin = et === 'random_checkout' ? (parseInt($('targetCheckoutMin' + ti).value) || 2) : 2;
+            var cmax = et === 'random_checkout' ? (parseInt($('targetCheckoutMax' + ti).value) || 170) : 170;
+            order++;
+            var tr = await sbClient.from('drill_targets').insert([{ drill_id: drillId, target_name: tn, sort_order: order, entry_type: et, repeat_count: rc, checkout_min: cmin, checkout_max: cmax, is_subtitle: false }]).select();
+            if (tr.error || !tr.data) { continue; }
+            if (et !== 'dropdown') { continue; }
+            var opts = document.querySelectorAll('#scoreOptionsList' + ti + ' > div'), n = 0;
+            for (var j = 0; j < opts.length; j++) {
+              var oi = opts[j].id.split('_')[1];
+              var lab = $('scoreLabel' + ti + '_' + oi).value.trim(), pts = parseFloat($('scorePoints' + ti + '_' + oi).value);
+              if (!lab || isNaN(pts)) { continue; }
+              n++;
+              await sbClient.from('drill_score_options').insert([{ target_id: tr.data[0].id, label: lab, points: pts, sort_order: n }]);
+            }
+          }
+          flash('ok', editingDrillId ? 'Drill updated.' : 'Drill created.');
+          closeEditor(); loadDrills();
+        } finally {
+          savingDrill = false;
+          var b2 = $('saveDrillBtn'); if (b2) { b2.disabled = false; b2.textContent = editingDrillId ? 'Update drill' : 'Create drill'; }
+        }
+      }
+      async function deleteDrill() {
+        if (!editingDrillId) { return; }
+        if (!confirm('Delete this drill? All player progress for it will be lost.')) { return; }
+        var r = await sbClient.from('drills').delete().eq('id', editingDrillId);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        flash('ok', 'Drill deleted.'); closeEditor(); loadDrills();
+      }
+
+      /* ---------- Attempts log ---------- */
+      async function loadAttempts() {
+        var r = await sbClient.from('drill_attempts').select('*, profiles(full_name, username), drills(title, section), drill_attempt_scores(id, target_id, points, drill_targets(target_name), drill_score_options(label))').order('attempt_date', { ascending: false });
+        if (r.error) { $('attList').innerHTML = '<p class="empty">Could not load attempts: ' + esc(r.error.message) + '</p>'; return; }
+        attemptsData = (r.data || []).filter(function(a) { return a.drills && (a.drills.section === 'academy' || a.drills.section === 'both'); });
+        var seen = {};
+        attemptsData.forEach(function(a) { if (a.player_id) { seen[a.player_id] = nameOf(a.profiles); } });
+        $('fPlayer').innerHTML = '<option value="">All players</option>' + Object.keys(seen).sort(function(a, b) { return seen[a].localeCompare(seen[b]); }).map(function(id) { return '<option value="' + id + '">' + esc(seen[id]) + '</option>'; }).join('');
+        renderAttempts();
+      }
+      function filtered() {
+        var p = $('fPlayer').value, d = $('fDate').value;
+        return attemptsData.filter(function(a) { return (!p || a.player_id === p) && (!d || a.attempt_date === d); });
+      }
+      function fmtTime(s) { if (s == null) { return '-'; } var m = Math.floor(s / 60), x = s % 60; return m ? m + 'm ' + x + 's' : x + 's'; }
+      function breakdown(a) {
+        var sc = a.drill_attempt_scores || [];
+        return (sc.length ? sc.map(function(s) { return '<div><strong>' + esc(s.drill_targets ? s.drill_targets.target_name : 'Target') + ':</strong> ' + esc(s.drill_score_options ? s.drill_score_options.label : 'Manual') + ' (' + esc(s.points) + ' pts)</div>'; }).join('') : '<div style="color:var(--muted);">No breakdown saved.</div>') +
+          '<div style="margin-top:10px;"><button class="x" onclick="editAttempt(' + a.id + ')">Edit scores</button> <button class="x" onclick="delAttempt(' + a.id + ')">Delete</button></div>';
+      }
+      function renderAttempts() {
+        var data = filtered();
+        $('attList').innerHTML = data.length ? data.map(function(a) {
+          return '<div class="req" style="display:block;cursor:default;"><div style="display:flex;gap:12px;align-items:center;"><input type="checkbox" class="acheck" value="' + a.id + '" onchange="updSel()" style="width:20px;height:20px;accent-color:#e4be61;">' +
+            '<div style="flex:1;cursor:pointer;" onclick="toggleAtt(' + a.id + ')"><h3>' + esc(nameOf(a.profiles)) + '</h3><div class="em">' + esc(a.drills ? a.drills.title : 'Drill') + ' &middot; ' + esc(a.attempt_date || '-') + ' &middot; Score <strong id="atot' + a.id + '" style="color:var(--gold);">' + esc(a.total_score) + '</strong> &middot; ' + fmtTime(a.time_taken_seconds) + '</div></div></div>' +
+            '<div id="adet' + a.id + '" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid #2a2b2e;font-size:14px;">' + breakdown(a) + '</div></div>';
+        }).join('') : '<p class="empty">No attempts found.</p>';
+        updSel();
+      }
+      function toggleAtt(id) { $('adet' + id).classList.toggle('hidden'); }
+      function updSel() { $('selCount').textContent = document.querySelectorAll('.acheck:checked').length + ' selected'; }
+      function editAttempt(id) {
+        var a = attemptsData.filter(function(x) { return x.id === id; })[0]; if (!a) { return; }
+        var sc = a.drill_attempt_scores || [];
+        $('adet' + id).innerHTML = (sc.length ? sc.map(function(s) { return '<label style="margin-top:8px;">' + esc(s.drill_targets ? s.drill_targets.target_name : 'Target') + '</label><input class="inp" type="number" step="any" id="el' + s.id + '" value="' + esc(s.points) + '">'; }).join('') : '<label>Total score</label><input class="inp" type="number" step="any" id="et' + id + '" value="' + esc(a.total_score) + '">') +
+          '<div class="actions"><button class="btn-sm solid" onclick="saveAttempt(' + id + ')">Save</button><button class="btn-sm line" onclick="renderAttempts()">Cancel</button></div>';
+      }
+      async function saveAttempt(id) {
+        var a = attemptsData.filter(function(x) { return x.id === id; })[0]; if (!a) { return; }
+        var sc = a.drill_attempt_scores || [], total = 0;
+        if (sc.length) {
+          for (var i = 0; i < sc.length; i++) {
+            var v = parseFloat($('el' + sc[i].id).value);
+            if (isNaN(v)) { flash('err', 'Enter a valid number for every target.'); return; }
+            var r = await sbClient.from('drill_attempt_scores').update({ points: v }).eq('id', sc[i].id);
+            if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+            sc[i].points = v; total += v;
+          }
+        } else {
+          total = parseFloat($('et' + id).value);
+          if (isNaN(total)) { flash('err', 'Enter a valid score.'); return; }
+        }
+        var t = await sbClient.from('drill_attempts').update({ total_score: total }).eq('id', id);
+        if (t.error) { flash('err', 'Error: ' + t.error.message); return; }
+        a.total_score = total; renderAttempts(); flash('ok', 'Attempt updated.');
+      }
+      async function delAttempt(id) {
+        if (!confirm('Delete this attempt?')) { return; }
+        var r = await sbClient.from('drill_attempts').delete().eq('id', id);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        attemptsData = attemptsData.filter(function(a) { return a.id !== id; }); renderAttempts();
+      }
+      async function delSelected() {
+        var ids = Array.prototype.map.call(document.querySelectorAll('.acheck:checked'), function(c) { return parseInt(c.value); });
+        if (!ids.length) { flash('err', 'Select at least one attempt.'); return; }
+        if (!confirm('Delete ' + ids.length + ' attempt(s)? This cannot be undone.')) { return; }
+        var r = await sbClient.from('drill_attempts').delete().in('id', ids);
+        if (r.error) { flash('err', 'Error: ' + r.error.message); return; }
+        attemptsData = attemptsData.filter(function(a) { return ids.indexOf(a.id) === -1; }); renderAttempts();
+      }
+
+      function showTab(t) {
+        $('tabDrills').classList.toggle('on', t === 'drills'); $('tabAtt').classList.toggle('on', t === 'att');
+        $('drillsView').classList.toggle('hidden', t !== 'drills'); $('attView').classList.toggle('hidden', t !== 'att');
+        if (t === 'att' && !attemptsData.length) { loadAttempts(); }
+      }
+      (async function () {
+        var access = await PDA.requireAccess({ admin: true });
+        if (!access) { return; }
+        $('signOutBtn').addEventListener('click', PDA.signOut);
+        $('tabDrills').addEventListener('click', function() { showTab('drills'); });
+        $('tabAtt').addEventListener('click', function() { showTab('att'); });
+        $('newBtn').addEventListener('click', newDrill);
+        $('fPlayer').addEventListener('change', renderAttempts); $('fDate').addEventListener('change', renderAttempts);
+        $('fClear').addEventListener('click', function() { $('fPlayer').value = ''; $('fDate').value = ''; renderAttempts(); });
+        $('fDelSel').addEventListener('click', delSelected);
+        loadDrills();
+      })();
+    </script>
+  </body>
+</html>
