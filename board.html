@@ -584,14 +584,34 @@
         claiming = false;
       }
 
+      function waitReason() {
+        var queued = matches.filter(function(m) { return m.status === 'queued'; });
+        var busy = {};
+        matches.filter(function(m) { return m.status === 'live'; }).forEach(function(m) {
+          [m.player1_id, m.player2_id, m.marker_id].forEach(function(id) { if (id) { busy[id] = true; } });
+        });
+        var need = {}, playing = {};
+        queued.forEach(function(m) {
+          [m.player1_id, m.player2_id].forEach(function(id) {
+            var todo = drills.filter(function(d) { return !hasResult(id, d.id); }).map(function(d) { return d.title; });
+            if (todo.length) { need[id] = todo; }
+            if (busy[id]) { playing[id] = true; }
+          });
+        });
+        var parts = [];
+        Object.keys(need).forEach(function(id) { parts.push(mPlayer(id) + ' still has to finish ' + need[id].join(', ')); });
+        Object.keys(playing).forEach(function(id) { parts.push(mPlayer(id) + ' is still on another match'); });
+        return parts.length ? esc('Waiting on: ' + parts.join('; ') + '.') : '';
+      }
+
       function renderWaitMatch() {
         var queued = matches.filter(function(m) { return m.status === 'queued'; }).length;
         var live = matches.filter(function(m) { return m.status === 'live'; }).length;
         var done = matches.filter(function(m) { return m.status === 'completed'; }).length;
-        var txt = queued ? 'Waiting for the next match to be ready. Its players may still be on drills or playing.' : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
+        var txt = queued ? (waitReason() || 'Waiting for the next match to be ready.') : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
         setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🎯</div><h2>Board ' + boardNumber + ' is free</h2><p class="muted">' + txt + '</p>' +
           '<p class="muted">' + queued + ' in the queue · ' + live + ' playing · ' + done + ' finished</p>' +
-          '<button class="btn ghost" onclick="tryClaim()">Check for next match</button></div>');
+          '<button class="btn ghost" onclick="loadAll()">Check for next match</button></div>');
       }
 
       function renderMatch(m) {
