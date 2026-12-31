@@ -608,7 +608,7 @@
         var queued = matches.filter(function(m) { return m.status === 'queued'; }).length;
         var live = matches.filter(function(m) { return m.status === 'live'; }).length;
         var done = matches.filter(function(m) { return m.status === 'completed'; }).length;
-        var txt = queued ? (waitReason() || 'Waiting for the next match to be ready.') : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
+        var txt = queued ? (waitReason() || 'Waiting for a free scorer. This needs a checked-in player who has finished the drills and is not playing.') : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
         setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🎯</div><h2>Board ' + boardNumber + ' is free</h2><p class="muted">' + txt + '</p>' +
           '<p class="muted">' + queued + ' in the queue · ' + live + ' playing · ' + done + ' finished</p>' +
           '<button class="btn ghost" onclick="loadAll()">Check for next match</button></div>');
