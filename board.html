@@ -608,7 +608,7 @@
         var queued = matches.filter(function(m) { return m.status === 'queued'; }).length;
         var live = matches.filter(function(m) { return m.status === 'live'; }).length;
         var done = matches.filter(function(m) { return m.status === 'completed'; }).length;
-        var txt = queued ? (waitReason() || 'Waiting for a free scorer. This needs a checked-in player who has finished the drills and is not playing.') : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
+        var txt = queued ? (waitReason() || 'Waiting for the next match to be ready.') : (live ? 'No more matches waiting. Other boards are still playing.' : (done ? 'All matches are finished. Well played!' : 'Waiting for fixtures from the admin.'));
         setScreen(headerHtml() + '<div class="panel center"><div class="trophy">🎯</div><h2>Board ' + boardNumber + ' is free</h2><p class="muted">' + txt + '</p>' +
           '<p class="muted">' + queued + ' in the queue · ' + live + ' playing · ' + done + ' finished</p>' +
           '<button class="btn ghost" onclick="loadAll()">Check for next match</button></div>');
@@ -983,7 +983,7 @@
         $('runOverlay').style.display = 'block';
         renderRunStep();
       }
-      function closeRun() { run = null; $('runOverlay').style.display = 'none'; loadAll(); }
+      function closeRun() { if (run) { clearProgress(run.playerId); } run = null; $('runOverlay').style.display = 'none'; loadAll(); }
       function quitRun() {
         if (!confirm('Leave this drill? Scores entered so far will be lost.')) { return; }
         closeRun();
@@ -992,7 +992,38 @@
       function runHead() {
         return '<div class="run-top"><button class="icon-btn" onclick="quitRun()">✕</button><div><strong>' + esc(run.playerName) + '</strong><span class="sub">' + esc(run.drill.title) + '</span></div></div>';
       }
-      function renderRunStep() {
+      function pushProgress() {
+        if (!run || !session) { return; }
+        try {
+          var total = run.startingScore || 0;
+          var rows = run.steps.map(function(st, i) {
+            if (st.is_subtitle) { return { n: st.target_name, sub: 1 }; }
+            var a = run.answers[st.stepKey];
+            var o = { n: st.target_name };
+            if (Array.isArray(a)) {
+              o.t = a.map(function(x) { return { l: x.label || null, p: x.points }; });
+              o.p = a.reduce(function(sum, x) { return sum + x.points; }, 0);
+              o.done = i < run.stepIndex;
+              total += o.p;
+            } else if (a) {
+              var opt = (st.drill_score_options || []).filter(function(x) { return x.id === a.score_option_id; })[0];
+              o.l = opt ? opt.label : null;
+              o.p = a.points;
+              total += a.points;
+            }
+            return o;
+          });
+          sbClient.from('academy_live_drill_progress').upsert([{
+            session_id: session.id, player_id: run.playerId, drill_id: run.drillId, board_number: boardNumber,
+            step_index: run.stepIndex, rows: rows, total: total, updated_at: new Date().toISOString()
+          }], { onConflict: 'session_id,player_id' }).then(function() {}, function() {});
+        } catch (e) { console.error(e); }
+      }
+      function clearProgress(playerId) {
+        try { sbClient.from('academy_live_drill_progress').delete().eq('session_id', session.id).eq('player_id', playerId).then(function() {}, function() {}); } catch (e) {}
+      }
+      function renderRunStep() { renderRunStepInner(); pushProgress(); }
+      function renderRunStepInner() {
         var container = $('runContent');
         var steps = run.steps;
         var idx = run.stepIndex;
