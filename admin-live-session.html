@@ -294,12 +294,11 @@
         renderManage();
       }
 
-function endSession() { if (confirm('End the session? The boards will close. You can reopen it afterwards.')) { setStatus('finished'); } }
+      function endSession() { if (confirm('End the session? The boards will close. You can reopen it afterwards.')) { setStatus('finished'); } }
+
       function renderManage() {
-        if (currentSession.status === 'checkin' || currentSession.status === 'matches') { setStatus('drills'); return; }        var s = currentSession;
-        var statusOpts = ['checkin', 'drills', 'matches', 'finished'].map(function(k) {
-          return '<option value="' + k + '"' + (s.status === k ? ' selected' : '') + '>' + STATUS_LABELS[k] + '</option>';
-        }).join('');
+        if (currentSession.status === 'checkin' || currentSession.status === 'matches') { setStatus('drills'); return; }
+        var s = currentSession;
         var drillNames = (s.drill_ids || []).map(function(id) {
           var d = drillsList.filter(function(x) { return x.id === id; })[0];
           return d ? d.title : '#' + id;
@@ -578,7 +577,7 @@ function endSession() { if (confirm('End the session? The boards will close. You
         var html = '<div class="row"><div><label>Matches per player</label><input id="fxK" type="text" inputmode="numeric" value="' + (box.getAttribute('data-k') || 3) + '" /></div>' +
           '<div><label>Max catch-up extras</label><input id="fxExtra" type="text" inputmode="numeric" value="' + (box.getAttribute('data-x') || MAX_EXTRA_DEFAULT) + '" /></div></div>' +
           '<button class="save-btn" onclick="previewFixtures()">' + (hasAny ? 'Add more matches' : 'Generate fixtures') + '</button>' +
-          '<div class="hint" style="margin-top:8px;">Boards start taking fixtures once their players have finished the drills (set the stage to Matches to open it to every board). Each match gets a free checked-in player as marker.</div>' +
+          '<div class="hint" style="margin-top:8px;">Boards start taking fixtures once their players have finished the drills. Each match gets a free checked-in player as marker.</div>' +
           '<div id="previewBox">' + previewHtml() + '</div>';
         html += '<h4>Playing now (' + live.length + ')</h4>' + (live.length ? live.map(function(m) {
           return '<div class="prow in"><span>Board ' + m.board_number + ': ' + esc(nameOf(m.player1_id)) + ' v ' + esc(nameOf(m.player2_id)) + (m.marker_id ? ' <span class="hint">(marker: ' + esc(nameOf(m.marker_id)) + ')</span>' : '') + '</span><strong>' + m.p1_legs + ' - ' + m.p2_legs + '</strong></div>';
@@ -691,6 +690,9 @@ function endSession() { if (confirm('End the session? The boards will close. You
         var tonight = await sbClient.from('academy_live_drill_results').select('player_id, drill_id, total_score').eq('session_id', s.id);
         var past = prevIds.length ? await sbClient.from('academy_live_drill_results').select('player_id, drill_id, total_score').in('session_id', prevIds) : { data: [] };
         if (tonight.error || past.error) { alert('Error loading drill scores.'); return; }
+        var bm = await sbClient.from('academy_drill_benchmarks').select('drill_id, benchmark').eq('academy_league_id', s.academy_league_id);
+        var bench = {};
+        (bm.data || []).forEach(function(b) { bench[b.drill_id] = Number(b.benchmark); });
         var bonus = {}; var notes = {};
         var add = function(pid, pts, note) { bonus[pid] = (bonus[pid] || 0) + pts; (notes[pid] = notes[pid] || []).push(note); };
         var drillIds = {};
@@ -699,18 +701,19 @@ function endSession() { if (confirm('End the session? The boards will close. You
           var tRows = tonight.data.filter(function(r) { return String(r.drill_id) === did; });
           var pRows = (past.data || []).filter(function(r) { return String(r.drill_id) === did; });
           var dn = (drillsList.filter(function(d) { return String(d.id) === did; })[0] || {}).title || 'Drill';
+          var bmv = bench[did];
+          if (bmv != null && !isNaN(bmv)) { tRows.forEach(function(r) { if (Number(r.total_score) > bmv) { add(r.player_id, cfg.drill_benchmark_points != null ? cfg.drill_benchmark_points : 1, dn + ' beat the group target (' + bmv + ')'); } }); }
           if (!pRows.length) {
             var top = Math.max.apply(null, tRows.map(function(r) { return Number(r.total_score); }));
             if (top > 0) { tRows.forEach(function(r) { if (Number(r.total_score) === top) { add(r.player_id, cfg.drill_first_best || 0, dn + ' best on the night'); } }); }
             return;
           }
-          var record = Math.max.apply(null, pRows.map(function(r) { return Number(r.total_score); }));
           tRows.forEach(function(r) {
             var total = Number(r.total_score);
             var mine = pRows.filter(function(x) { return x.player_id === r.player_id; }).map(function(x) { return Number(x.total_score); });
             var best = mine.length ? Math.max.apply(null, mine) : null;
-            if (total > record) { add(r.player_id, cfg.drill_beat_group || 0, dn + ' group record'); }
-            else if (best != null && total > best) { add(r.player_id, cfg.drill_beat_own || 0, dn + ' personal best'); }
+            var pct = cfg.drill_own_pct != null ? cfg.drill_own_pct : 10;
+            if (best != null && best > 0 && total >= best * (1 + pct / 100)) { add(r.player_id, cfg.drill_own_points != null ? cfg.drill_own_points : 1, dn + ' beat own best by ' + pct + '%'); }
           });
         });
         var done = matchCache.filter(function(m) { return m.status === 'completed'; });
