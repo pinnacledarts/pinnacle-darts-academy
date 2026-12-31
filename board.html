@@ -1136,28 +1136,33 @@
       }
 
       async function bonusInfo(drillId, playerId, total) {
+        var out = { lines: [] };
         try {
+          var bm = await sbClient.from('academy_drill_benchmarks').select('benchmark').eq('academy_league_id', session.academy_league_id).eq('drill_id', drillId).maybeSingle();
+          var bench = bm.data ? Number(bm.data.benchmark) : null;
+          if (bench != null) {
+            out.lines.push(total > bench ? { cls: 'gold', text: '🏅 Beat the group target of ' + bench + '! +' + (cfg.drill_benchmark_points != null ? cfg.drill_benchmark_points : 1) + ' bonus point' } : { cls: '', text: 'Group target: ' + bench });
+          }
           var sr = await sbClient.from('academy_live_sessions').select('id').eq('academy_league_id', session.academy_league_id).neq('id', session.id);
           var ids = (sr.data || []).map(function(s) { return s.id; });
-          if (!ids.length) { return { type: 'first' }; }
-          var rr = await sbClient.from('academy_live_drill_results').select('player_id, total_score').eq('drill_id', drillId).in('session_id', ids);
-          var rows = rr.data || [];
-          if (!rows.length) { return { type: 'first' }; }
-          var groupRecord = Math.max.apply(null, rows.map(function(r) { return Number(r.total_score); }));
+          var rows = [];
+          if (ids.length) { var rr = await sbClient.from('academy_live_drill_results').select('player_id, total_score').eq('drill_id', drillId).in('session_id', ids); rows = rr.data || []; }
+          var pct = cfg.drill_own_pct != null ? cfg.drill_own_pct : 10;
+          var pts = cfg.drill_own_points != null ? cfg.drill_own_points : 1;
           var mine = rows.filter(function(r) { return r.player_id === playerId; }).map(function(r) { return Number(r.total_score); });
-          var ownBest = mine.length ? Math.max.apply(null, mine) : null;
-          if (total > groupRecord) { return { type: 'group', points: cfg.drill_beat_group, record: groupRecord }; }
-          if (ownBest != null && total > ownBest) { return { type: 'own', points: cfg.drill_beat_own, best: ownBest }; }
-          return { type: 'none', best: ownBest, record: groupRecord };
-        } catch (e) { return { type: 'unknown' }; }
+          if (!rows.length) {
+            out.lines.push({ cls: '', text: 'First time this drill is played in this group. The top score on the night gets +' + cfg.drill_first_best + ' bonus points.' });
+          } else if (mine.length) {
+            var best = Math.max.apply(null, mine);
+            var need = Math.ceil(best * (1 + pct / 100));
+            out.lines.push(total >= best * (1 + pct / 100) ? { cls: 'green', text: '⭐ Beat your best of ' + best + ' by ' + pct + '%! +' + pts + ' bonus point' } : { cls: '', text: 'Your best this season: ' + best + ' · ' + need + ' needed for the bonus' });
+          }
+        } catch (e) { console.error(e); }
+        return out;
       }
 
       function showRunResult(total, grade, info) {
-        var bonusHtml = '';
-        if (info.type === 'group') { bonusHtml = '<div class="bonus gold">🏅 New group record! +' + info.points + ' bonus points</div>'; }
-        else if (info.type === 'own') { bonusHtml = '<div class="bonus green">⭐ Personal best! +' + info.points + ' bonus points</div>'; }
-        else if (info.type === 'first') { bonusHtml = '<div class="bonus">First time this drill is played in this group. The top score on the night gets +' + cfg.drill_first_best + ' bonus points.</div>'; }
-        else if (info.type === 'none') { bonusHtml = '<div class="bonus">Previous best ' + (info.best != null ? info.best : '-') + ' · Group record ' + info.record + '</div>'; }
+        var bonusHtml = (info.lines || []).map(function(l) { return '<div class="bonus ' + l.cls + '">' + l.text + '</div>'; }).join('');
         $('runContent').innerHTML = runHead().replace('onclick="quitRun()"', 'onclick="closeRun()"') +
           '<div class="center-block"><div class="trophy">🏆</div><p class="score-big">' + total + '</p>' +
           (grade ? '<p class="grade">Grade: ' + esc(grade) + '</p>' : '') + bonusHtml +
