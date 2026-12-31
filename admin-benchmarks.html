@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drill targets | Pinnacle Darts Academy</title>
+    <link rel="stylesheet" href="academy.css">
+    <link rel="stylesheet" href="academy-pages.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="academy.js"></script>
+    <style>
+      .search, .inp { width: 100%; padding: 14px 16px; font: inherit; font-size: 16px; color: var(--cream); background: var(--input); border: 1px solid var(--border); border-radius: 14px; }
+      .search { margin-bottom: 14px; }
+      .search:focus, .inp:focus { border-color: var(--gold); outline: none; }
+      .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+      .tabs button { flex: 1; padding: 13px 0; font: inherit; font-size: 15px; font-weight: bold; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+      .tabs button.on { color: #111213; background: var(--gold); border-color: var(--gold); }
+      .sub { margin: 22px 0 8px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); font-weight: bold; }
+      .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #2a2b2e; font-size: 15px; }
+      .row:last-child { border-bottom: 0; }
+      .row img { height: 44px; max-width: 120px; object-fit: contain; border-radius: 6px; background: #0c0d0e; }
+      .x { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+      .x:hover { border-color: #e65a50; color: #ff9d94; }
+      .inline { display: flex; gap: 8px; }
+      .inline .inp { flex: 1; }
+      .req { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .req h3 { margin: 0; font-size: 16px; color: var(--cream); }
+      .req .em { color: var(--muted); font-size: 13px; }
+      .ed { background: var(--panel); border: 1px solid var(--gold); border-radius: 22px; padding: 22px 20px; margin-bottom: 24px; }
+      .ed h2 { margin: 0 0 4px; }
+      .ed label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+      .ed .actions { display: flex; gap: 10px; margin-top: 18px; }
+      .ed label.tog { color: var(--cream); display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; }
+      .tog input { width: 22px; height: 22px; accent-color: #e4be61; }
+      .msg { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: none; }
+      .msg.err { display: block; background: rgba(230,90,80,0.12); color: #ff9d94; border: 1px solid rgba(230,90,80,0.4); }
+      .msg.ok { display: block; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold); }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <header class="page-top">
+        <div class="top-row">
+          <a class="brand" href="index.html">
+            <div class="logo-slot" aria-hidden="true">PDA</div>
+            <div class="brand-text">
+              <div class="brand-name">Pinnacle Darts</div>
+              <div class="brand-tag">Academy</div>
+            </div>
+          </a>
+          <div class="who"><button class="btn-ghost" id="signOutBtn" type="button">Sign out</button></div>
+        </div>
+        <a class="back" href="admin.html">&larr; Back to Admin</a>
+      </header>
+    </div>
+    <main class="wrap">
+      <section class="page-hero">
+        <span class="kicker">Admin</span>
+        <h1>Drill targets</h1>
+      </section>
+      <div class="msg" id="msg"></div>
+      <p style="color:var(--muted);font-size:14px;margin:0 0 16px;">Set the score each group needs to beat to earn the bonus point on a drill, for example last season's group average. Leave a box empty for no target.</p>
+      <label style="display:block;font-size:13px;color:var(--muted);margin:0 0 6px;">Group</label>
+      <select class="inp" id="groupSel" style="margin-bottom:18px;"></select>
+      <div id="list"></div>
+      <button class="btn-sm solid hidden" style="width:100%;margin-top:6px;" id="saveBtn" type="button">Save targets</button>
+    </main>
+    <script>
+      var drills = [], saved = {};
+      function $(id) { return document.getElementById(id); }
+      function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function flash(kind, text) { var m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; window.scrollTo(0, 0); }
+
+      async function loadGroup() {
+        var gid = $('groupSel').value;
+        if (!gid) { $('list').innerHTML = '<p class="empty">No groups yet.</p>'; return; }
+        var r = await sbClient.from('academy_drill_benchmarks').select('drill_id, benchmark').eq('academy_league_id', gid);
+        if (r.error) { $('list').innerHTML = '<p class="empty">Could not load: ' + esc(r.error.message) + ' (have you run the SQL step?)</p>'; return; }
+        saved = {};
+        (r.data || []).forEach(function (b) { saved[b.drill_id] = b.benchmark; });
+        $('list').innerHTML = drills.length ? drills.map(function (d) {
+          return '<div class="req" style="cursor:default;"><div style="flex:1;min-width:0;"><h3>' + esc(d.title) + '</h3></div><input class="inp" type="number" step="any" id="bm' + d.id + '" placeholder="No target" value="' + (saved[d.id] != null ? esc(saved[d.id]) : '') + '" style="max-width:130px;"></div>';
+        }).join('') : '<p class="empty">No Academy drills yet.</p>';
+        $('saveBtn').classList.toggle('hidden', !drills.length);
+      }
+      async function save() {
+        var gid = $('groupSel').value, up = [], del = [];
+        drills.forEach(function (d) {
+          var v = $('bm' + d.id).value.trim();
+          if (v === '') { if (saved[d.id] != null) { del.push(d.id); } return; }
+          var n = parseFloat(v);
+          if (!isNaN(n)) { up.push({ academy_league_id: Number(gid), drill_id: d.id, benchmark: n }); }
+        });
+        $('saveBtn').disabled = true;
+        if (up.length) {
+          var r = await sbClient.from('academy_drill_benchmarks').upsert(up, { onConflict: 'academy_league_id,drill_id' });
+          if (r.error) { flash('err', 'Could not save: ' + r.error.message); $('saveBtn').disabled = false; return; }
+        }
+        if (del.length) {
+          var d2 = await sbClient.from('academy_drill_benchmarks').delete().eq('academy_league_id', gid).in('drill_id', del);
+          if (d2.error) { flash('err', 'Could not clear: ' + d2.error.message); $('saveBtn').disabled = false; return; }
+        }
+        $('saveBtn').disabled = false;
+        flash('ok', 'Targets saved.'); loadGroup();
+      }
+      (async function () {
+        var access = await PDA.requireAccess({ admin: true });
+        if (!access) { return; }
+        $('signOutBtn').addEventListener('click', PDA.signOut);
+        $('saveBtn').addEventListener('click', save);
+        $('groupSel').addEventListener('change', loadGroup);
+        var res = await Promise.all([
+          sbClient.from('academy_leagues').select('id, name, status').order('name'),
+          sbClient.from('drills').select('id, title').or('section.eq.academy,section.eq.both').order('title')
+        ]);
+        drills = res[1].data || [];
+        var gs = (res[0].data || []).filter(function (x) { return x.status === 'active'; });
+        $('groupSel').innerHTML = gs.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('');
+        loadGroup();
+      })();
+    </script>
+  </body>
+</html>
